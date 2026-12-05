@@ -1,0 +1,158 @@
+"use server";
+
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getProfile, requireAdmin, requireDoctor, requireHospital } from "@/lib/access";
+import { requireUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { doctors, hospitals, profiles, shiftClaims, shifts } from "@/lib/schema";
+
+const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
+
+// --- Profil (po registraci si uživatel zvolí roli nemocnice / lékař) ---
+
+async function setRole(role: "hospital" | "doctor") {
+  const user = await requireUser();
+  const profile = await getProfile(user.id);
+  if (profile && profile.role !== role) throw new Error("Účet už má jinou roli");
+  if (!profile) await db().insert(profiles).values({ userId: user.id, role, email: user.email });
+  return user;
+}
+
+export async function saveHospital(form: FormData) {
+  const user = await setRole("hospital");
+  const values = {
+    name: text(form, "name"),
+    department: text(form, "department"),
+    contactName: text(form, "contactName"),
+    phone: text(form, "phone"),
+    email: text(form, "email") || user.email,
+    city: text(form, "city"),
+    region: text(form, "region"),
+  };
+  await db()
+    .insert(hospitals)
+    .values({ userId: user.id, ...values })
+    .onConflictDoUpdate({ target: hospitals.userId, set: values });
+  redirect("/nemocnice");
+}
+
+export async function saveDoctor(form: FormData) {
+  const user = await setRole("doctor");
+  const attested = form.get("attested") === "on";
+  const values = {
+    name: text(form, "name"),
+    specialty: text(form, "specialty"),
+    attested,
+    attestedYear: attested ? Number(form.get("attestedYear")) || null : null,
+    phone: text(form, "phone"),
+    email: user.email,
+    city: text(form, "city"),
+    note: text(form, "note"),
+    termsAccepted: form.get("terms") === "on",
+  };
+  await db()
+    .insert(doctors)
+    .values({ userId: user.id, approved: false, ...values })
+    .onConflictDoUpdate({ target: doctors.userId, set: values });
+  redirect("/sluzby");
+}
+
+// --- Nemocnice ---
+
+export async function createShift(form: FormData) {
+  const hospital = await requireHospital();
+  await db()
+    .insert(shifts)
+    .values({
+      hospitalId: hospital.id,
+      specialty: text(form, "specialty"),
+      attestationReq: text(form, "attestationReq") as "attested" | "supervised" | "both",
+      position: Number(form.get("position")),
+      date: text(form, "date"),
+      timeFrom: text(form, "timeFrom"),
+      timeTo: text(form, "timeTo"),
+      rateType: text(form, "rateType") as "hour" | "fixed",
+      rate: Number(form.get("rate")),
+      note: text(form, "note"),
+      status: "free",
+    });
+  redirect("/nemocnice");
+}
+
+export async function cancelShift(shiftId: string) {
+  const hospital = await requireHospital();
+  await db().transaction(async (tx) => {
+    const cancelled = await tx
+      .update(shifts)
+      .set({ status: "cancelled" })
+      .where(
+        and(eq(shifts.id, shiftId), eq(shifts.hospitalId, hospital.id), inArray(shifts.status, ["free", "reserved", "confirmed"])),
+      )
+      .returning({ id: shifts.id });
+    if (cancelled.length) {
+      await tx
+        .update(shiftClaims)
+        .set({ status: "cancelled" })
+        .where(and(eq(shiftClaims.shiftId, shiftId), eq(shiftClaims.status, "active")));
+    }
+  });
+  revalidatePath("/nemocnice");
+}
+
+// --- Lékař ---
+
+/**
+ * Atomické „vzít službu“: UPDATE … WHERE status = 'free' zamkne řádek, takže
+ * z dvou současných pokusů uspěje jen jeden. Unikátní index na aktivní
+ * rezervaci je druhá pojistka v databázi.
+ */
+export async function claimShift(shiftId: string) {
+  const doctor = await requireDoctor();
+  const taken = await db().transaction(async (tx) => {
+    const updated = await tx
+      .update(shifts)
+      .set({ status: "reserved" })
+      .where(and(eq(shifts.id, shiftId), eq(shifts.status, "free"), sql`${shifts.date} >= current_date`))
+      .returning({ id: shifts.id });
+    if (!updated.length) return false;
+    await tx.insert(shiftClaims).values({ shiftId, doctorId: doctor.id, status: "active" });
+    return true;
+  });
+  redirect(taken ? "/moje?vzato=1" : "/sluzby?obsazeno=1");
+}
+
+// --- Admin ---
+
+export async function approveDoctor(doctorId: string) {
+  await requireAdmin();
+  await db().update(doctors).set({ approved: true }).where(eq(doctors.id, doctorId));
+  revalidatePath("/admin");
+}
+
+/** Potvrzení rezervace: rezervovaná → potvrzená, stranám se odkryjí kontakty. Lékař musí být schválený. */
+export async function confirmShift(shiftId: string) {
+  await requireAdmin();
+  const [row] = await db()
+    .select({ approved: doctors.approved })
+    .from(shiftClaims)
+    .innerJoin(doctors, eq(doctors.id, shiftClaims.doctorId))
+    .where(and(eq(shiftClaims.shiftId, shiftId), eq(shiftClaims.status, "active")));
+  if (!row?.approved) throw new Error("Lékař ještě není schválený");
+  await db()
+    .update(shifts)
+    .set({ status: "confirmed" })
+    .where(and(eq(shifts.id, shiftId), eq(shifts.status, "reserved")));
+  revalidatePath("/admin");
+}
+
+/** Po termínu: odslouženo / neproběhlo. */
+export async function closeShift(shiftId: string, status: "done" | "missed") {
+  await requireAdmin();
+  await db()
+    .update(shifts)
+    .set({ status })
+    .where(and(eq(shifts.id, shiftId), eq(shifts.status, "confirmed")));
+  revalidatePath("/admin");
+}

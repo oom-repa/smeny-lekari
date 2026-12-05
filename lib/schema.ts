@@ -1,0 +1,67 @@
+import { boolean, date, integer, pgTable, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
+
+// Zrcadlí migrations/*.sql – tabulky se zakládají migracemi, ne Drizzlem.
+
+export const profiles = pgTable("profiles", {
+  userId: text("user_id").primaryKey(),
+  role: text("role").$type<"admin" | "hospital" | "doctor">().notNull(),
+  email: text("email").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const hospitals = pgTable("hospitals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(),
+  name: text("name").notNull(),
+  department: text("department").notNull(),
+  contactName: text("contact_name").notNull(),
+  phone: text("phone").notNull(),
+  email: text("email").notNull(),
+  city: text("city").notNull(),
+  region: text("region").notNull(),
+});
+
+export const doctors = pgTable("doctors", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(),
+  name: text("name").notNull(),
+  specialty: text("specialty").notNull(),
+  attested: boolean("attested").notNull(),
+  attestedYear: integer("attested_year"),
+  phone: text("phone").notNull(),
+  email: text("email").notNull(),
+  city: text("city").notNull(),
+  note: text("note").notNull(),
+  termsAccepted: boolean("terms_accepted").notNull(),
+  approved: boolean("approved").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const shifts = pgTable("shifts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  hospitalId: uuid("hospital_id").notNull(),
+  specialty: text("specialty").notNull(),
+  attestationReq: text("attestation_req").$type<"attested" | "supervised" | "both">().notNull(),
+  position: integer("position").notNull(),
+  date: date("date").notNull(),
+  timeFrom: time("time_from").notNull(),
+  timeTo: time("time_to").notNull(),
+  rateType: text("rate_type").$type<"hour" | "fixed">().notNull(),
+  rate: integer("rate").notNull(),
+  note: text("note").notNull(),
+  status: text("status").$type<ShiftStatus>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const shiftClaims = pgTable("shift_claims", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  shiftId: uuid("shift_id").notNull(),
+  doctorId: uuid("doctor_id").notNull(),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }).notNull().defaultNow(),
+  status: text("status").$type<"active" | "cancelled">().notNull(),
+});
+
+export type ShiftStatus = "free" | "reserved" | "confirmed" | "done" | "missed" | "cancelled";
+export type Shift = typeof shifts.$inferSelect;
+export type Hospital = typeof hospitals.$inferSelect;
+export type Doctor = typeof doctors.$inferSelect;
