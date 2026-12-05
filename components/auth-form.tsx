@@ -13,15 +13,18 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     setError("");
     const email = String(form.get("email"));
     const password = String(form.get("password"));
-    const { error } =
-      mode === "sign-up"
-        ? await authClient.signUp.email({ email, password, name: String(form.get("name")) })
-        : await authClient.signIn.email({ email, password });
-    if (error) {
-      setError(error.message || "Nepovedlo se");
-      setPending(false);
-    } else {
+    try {
+      // @neon/auth při chybě (např. špatné heslo) výjimku vyhazuje, jindy ji vrací v `error`.
+      const { error } =
+        mode === "sign-up"
+          ? await authClient.signUp.email({ email, password, name: String(form.get("name")) })
+          : await authClient.signIn.email({ email, password });
+      if (error) throw error;
       window.location.href = "/";
+    } catch (e) {
+      const message = (e as { message?: string } | null)?.message ?? "";
+      setError(message === "Invalid email or password" ? "Špatný e-mail nebo heslo" : message || "Nepovedlo se");
+      setPending(false);
     }
   }
 
