@@ -6,6 +6,8 @@ Marketplace lékařských služeb (PoC): nemocnice vypíše službu, lékař si 
 
 Vyzkoušení: na přihlašovací stránce stačí jméno `demo` a heslo `demo`; server je přeloží na demo účet `demo@smeny-lekari-demo.cz` (role admin) a jeho heslo bere z env `DEMO_PASSWORD` (`lib/demo-account.ts`).
 
+Každý uživatel dostane po přihlášení jednou ukázková data (`lib/demo-data.ts`, značka v tabulce `demo_seeded`): bez profilu roli lékaře (čeká na schválení) a 3 služby ve fiktivních nemocnicích ze seedu, lékař bez služeb tytéž služby, nemocnice bez služeb 3 volné služby.
+
 ## Role a stránky
 
 - **Nemocnice** (`/nemocnice`, `/nemocnice/nova`): profil, vypisování služeb (i přes půlnoc, např. 18:00–06:00), stav služeb, lékař se zobrazí až po potvrzení.

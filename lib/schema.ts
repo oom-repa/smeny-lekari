@@ -65,3 +65,9 @@ export type ShiftStatus = "free" | "reserved" | "confirmed" | "done" | "missed" 
 export type Shift = typeof shifts.$inferSelect;
 export type Hospital = typeof hospitals.$inferSelect;
 export type Doctor = typeof doctors.$inferSelect;
+
+/** Uživatel už dostal ukázková data (lib/demo-data.ts). */
+export const demoSeeded = pgTable("demo_seeded", {
+  userId: text("user_id").primaryKey(),
+  seededAt: timestamp("seeded_at", { withTimezone: true }).notNull().defaultNow(),
+});
