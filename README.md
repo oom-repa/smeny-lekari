@@ -4,6 +4,8 @@ Marketplace lékařských služeb (PoC): nemocnice vypíše službu, lékař si 
 
 **Stack:** Next.js 16 (App Router) + TypeScript + Tailwind, Neon Postgres + Drizzle (jen query builder), Neon Auth (Managed Better Auth, e-mail + heslo). Hosting Vercel (`fra1`), `Dockerfile` jako záložní cesta.
 
+Vyzkoušení: na přihlašovací stránce stačí jméno `demo` a heslo `demo`; server je přeloží na demo účet `demo@smeny-lekari-demo.cz` (role admin) a jeho heslo bere z env `DEMO_PASSWORD` (`lib/demo-account.ts`).
+
 ## Role a stránky
 
 - **Nemocnice** (`/nemocnice`, `/nemocnice/nova`): profil, vypisování služeb (i přes půlnoc, např. 18:00–06:00), stav služeb, lékař se zobrazí až po potvrzení.
