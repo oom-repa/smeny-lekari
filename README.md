@@ -1,12 +1,58 @@
 # Služby lékařů (smeny-lekari)
 
-Marketplace lékařských služeb (PoC): nemocnice vypíše službu, lékař si ji jedním klikem vezme, provozovatel (admin) potvrdí a na konci měsíce vidí podklady k fakturaci a výplatám. Smlouvy a peníze běží mimo systém. Zadání: https://trello.com/c/LAYZIkjt
+Marketplace lékařských služeb (PoC): nemocnice vypíše službu, lékař si ji jedním klikem vezme, provozovatel (admin) potvrdí a na konci měsíce vidí podklady k fakturaci a výplatám. Smlouvy a peníze běží mimo systém.
 
 **Stack:** Next.js 16 (App Router) + TypeScript + Tailwind, Neon Postgres + Drizzle (jen query builder), Neon Auth (Managed Better Auth, e-mail + heslo). Hosting Vercel (`fra1`), `Dockerfile` jako záložní cesta.
 
 Vyzkoušení: na přihlašovací stránce stačí jméno `demo` a heslo `demo`; server je přeloží na demo účet `demo@smeny-lekari-demo.cz` (role admin) a jeho heslo bere z env `DEMO_PASSWORD` (`lib/demo-account.ts`).
 
 Každý uživatel dostane po přihlášení jednou ukázková data (`lib/demo-data.ts`, značka v tabulce `demo_seeded`): bez profilu roli lékaře (čeká na schválení) a 3 služby ve fiktivních nemocnicích ze seedu, lékař bez služeb tytéž služby, nemocnice bez služeb 3 volné služby.
+
+## Kontext
+
+Co appka řeší a proč. Tahle sekce je zadání pro vývojáře a coding agenty; zbytek README popisuje, co je hotové a jak to spustit.
+
+### Problém
+Nemocnice, hlavně mimo velká města, těžko obsazují služby a systém drží kmenoví lékaři, kteří přesluhují. Od externistů chtějí úvazek a pravidelné služby. Spousta lékařů by přitom sloužila občas, třeba jednou za dva měsíce, a tahle nabídka nemá kde potkat poptávku. Dnes se to řeší známostmi, telefonáty primářů a personálními agenturami s vysokou marží.
+
+### Pro koho
+Poptávka: nemocnice. Nabídka: mladí lékaři bez kmenové nemocnice a atestovaní lékaři s vlastní ambulancí. Provozovatel je třetí role.
+
+### Co má appka dělat
+- Nemocnice: profil a vypisování služeb (odbornost, požadavek atestace, pozice 1. nebo 2. lékař, datum, čas od–do i přes půlnoc, sazba za hodinu nebo fixně, poznámka). Vidí své služby a stav.
+- Lékař: profil (odbornost, atestace a rok, telefon, město), volné služby s filtrem (odbornost, kraj, datum, minimální sazba), „Vzít službu“ jedním klikem, přehled svých služeb a orientační výdělek.
+- Provozovatel: schvaluje lékaře (ověření ručně mimo systém), potvrzuje rezervace, po termínu označí odslouženo nebo neproběhlo.
+- Kontakty se oběma stranám odkryjí až po potvrzení provozovatelem. Provozovatel je vrátný i místo, kde vzniká marže.
+- Měsíční přehled: podklady k fakturaci podle nemocnic a k výplatám podle lékařů, varování nad 300 hodin za rok, export CSV.
+- Služba má nejvýš jednu aktivní rezervaci; vzetí služby je atomické.
+
+### Co záměrně není v rozsahu
+- Platby, generování smluv, kalendáře, automatické párování, chat, e-maily a SMS, hodnocení.
+
+### Hotovo, když
+1. Nemocnice vypíše noční službu 18–06, lékař ji z mobilu najde a vezme do minuty.
+2. Provozovatel schválí lékaře, potvrdí rezervaci a stranám se ukážou kontakty.
+3. Měsíční přehled ukáže fakturaci podle nemocnic a výplaty podle lékařů včetně exportu.
+4. Dvě současné rezervace téže služby nejsou možné.
+
+### Kde je potenciál a co má prototyp ověřit
+- Zamýšlený model: provozovatel lékaře zaměstnává na dohodu, s nemocnicí má rámcovou smlouvu, nemocnici fakturuje a bere marži (rozdíl mezi cenou pro nemocnici a odměnou lékaře).
+- Druhá zvažovaná podoba je software pro nemocnici nebo síť klinik na správu vlastní „banky zástupů“: právně čistší, nemocnice si dohody řeší sama.
+- V zahraničí zavedená kategorie, v Česku žádný digitální hráč.
+- Ověřit: vypisují nemocnice služby a berou je lékaři? Vychází marže? Začít úzce, jedním regionem nebo odborností, klidně s ručním obsazováním prvních služeb.
+- Rozšíření na sestry by objem znásobilo.
+
+### Rizika a hranice
+- Právní režim určuje celý model: zprostředkování zaměstnání za úplatu vyžaduje povolení agentury práce. Je třeba rozlišovat nemocniční služby a ambulantní pohotovost, která má jiný režim.
+- Limity dohod a přesčasů; ověřování kvalifikace; kdo ručí za neodslouženou službu.
+- Dvoustranný studený start a provozní práce (ověřování lékařů, výpadky).
+- Smlouvy, výplaty a fakturace běží mimo appku. Pokud z toho bude produkt pro nemocnice, kód má být v soukromém repu.
+
+### Zásady pro prototyp
+- Řeší se hlavní průchod, ne okrajové stavy. Appka má vypadat jako hotový produkt, uvnitř zůstat jednoduchá.
+- Nemusí být v produkční kvalitě, ale musí jít snadno hlásit a rychle opravovat chyby.
+- Rozhoduje, jestli prototyp ukáže podnikatelský potenciál nápadu.
+- Repo je veřejné: žádná tajemství, v seedu jen vymyšlená data.
 
 ## Role a stránky
 
