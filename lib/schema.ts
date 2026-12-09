@@ -47,7 +47,10 @@ export const shifts = pgTable("shifts", {
   timeFrom: time("time_from").notNull(),
   timeTo: time("time_to").notNull(),
   rateType: text("rate_type").$type<"hour" | "fixed">().notNull(),
+  /** Cena pro nemocnici (Kč/h nebo fix podle rateType). */
   rate: integer("rate").notNull(),
+  /** Odměna lékaře ve stejném typu sazby; lékař vidí jen tu. */
+  doctorRate: integer("doctor_rate").notNull(),
   note: text("note").notNull(),
   status: text("status").$type<ShiftStatus>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -63,6 +66,8 @@ export const shiftClaims = pgTable("shift_claims", {
 
 export type ShiftStatus = "free" | "reserved" | "confirmed" | "done" | "missed" | "cancelled";
 export type Shift = typeof shifts.$inferSelect;
+/** Služba tak, jak ji vidí nemocnice nebo lékař: jediná sazba `rate`, bez druhé částky. */
+export type ShiftView = Omit<Shift, "doctorRate">;
 export type Hospital = typeof hospitals.$inferSelect;
 export type Doctor = typeof doctors.$inferSelect;
 

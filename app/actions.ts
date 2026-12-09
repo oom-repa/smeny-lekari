@@ -7,6 +7,7 @@ import { getProfile, requireAdmin, requireDoctor, requireHospital } from "@/lib/
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { DEMO_EMAIL } from "@/lib/demo-account";
+import { defaultDoctorRate } from "@/lib/pricing";
 import { claimBlocker } from "@/lib/shifts";
 import { doctors, hospitals, profiles, shiftClaims, shifts } from "@/lib/schema";
 
@@ -65,6 +66,7 @@ export async function saveDoctor(form: FormData) {
 
 export async function createShift(form: FormData) {
   const hospital = await requireHospital();
+  const rate = Number(form.get("rate"));
   await db()
     .insert(shifts)
     .values({
@@ -76,7 +78,8 @@ export async function createShift(form: FormData) {
       timeFrom: text(form, "timeFrom"),
       timeTo: text(form, "timeTo"),
       rateType: text(form, "rateType") as "hour" | "fixed",
-      rate: Number(form.get("rate")),
+      rate,
+      doctorRate: defaultDoctorRate(rate),
       note: text(form, "note"),
       status: "free",
     });
@@ -197,5 +200,23 @@ export async function closeShift(shiftId: string, status: "done" | "missed") {
     .update(shifts)
     .set({ status })
     .where(and(eq(shifts.id, shiftId), eq(shifts.status, "confirmed")));
+  revalidatePath("/admin");
+}
+
+/**
+ * Úprava odměny lékaře u služby (cena pro nemocnici zůstává). Veřejný demo účet smí měnit
+ * jen služby fiktivních nemocnic ze seedu (user_id 'seed-…'), ne skutečná data.
+ */
+export async function setDoctorRate(shiftId: string, form: FormData) {
+  const user = await requireAdmin();
+  const doctorRate = Number(form.get("doctorRate"));
+  if (!Number.isFinite(doctorRate) || doctorRate < 0) throw new Error("Neplatná odměna");
+  const demoOnly = user.email === DEMO_EMAIL
+    ? sql`${shifts.hospitalId} IN (SELECT ${hospitals.id} FROM ${hospitals} WHERE ${hospitals.userId} LIKE 'seed-%')`
+    : undefined;
+  await db()
+    .update(shifts)
+    .set({ doctorRate: Math.round(doctorRate) })
+    .where(and(eq(shifts.id, shiftId), demoOnly));
   revalidatePath("/admin");
 }

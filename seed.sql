@@ -19,27 +19,27 @@ INSERT INTO doctors (id, user_id, name, specialty, attested, attested_year, phon
   ('20000000-0000-4000-8000-000000000008', 'seed-d8', 'MUDr. Hana Nápadná', 'LSPP', true, 2016, '+420 700 200 008', 'hana@lekar.example', 'Tábor', '', true, true)
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO shifts (id, hospital_id, specialty, attestation_req, position, date, time_from, time_to, rate_type, rate, note, status) VALUES
+INSERT INTO shifts (id, hospital_id, specialty, attestation_req, position, date, time_from, time_to, rate_type, rate, doctor_rate, note, status) VALUES
   -- volné
-  ('30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Chirurgie', 'attested', 1, current_date + 7, '18:00', '06:00', 'hour', 650, 'Noční služba, ubytování zajištěno', 'free'),
-  ('30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'Chirurgie', 'supervised', 2, current_date + 9, '07:00', '19:00', 'hour', 450, '', 'free'),
-  ('30000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000002', 'Interna', 'both', 1, current_date + 12, '15:30', '07:00', 'fixed', 9500, 'Víkendová služba', 'free'),
-  ('30000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000002', 'Interna', 'attested', 1, current_date + 20, '18:00', '06:00', 'hour', 600, '', 'free'),
-  ('30000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000003', 'Pediatrie', 'attested', 1, current_date + 14, '19:00', '07:00', 'hour', 620, '', 'free'),
-  ('30000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000003', 'LSPP', 'both', 1, current_date + 5, '08:00', '20:00', 'fixed', 7000, 'LSPP pro děti a dorost', 'free'),
+  ('30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Chirurgie', 'attested', 1, current_date + 7, '18:00', '06:00', 'hour', 650, 550, 'Noční služba, ubytování zajištěno', 'free'),
+  ('30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'Chirurgie', 'supervised', 2, current_date + 9, '07:00', '19:00', 'hour', 450, 350, '', 'free'),
+  ('30000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000002', 'Interna', 'both', 1, current_date + 12, '15:30', '07:00', 'fixed', 9500, 8500, 'Víkendová služba', 'free'),
+  ('30000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000002', 'Interna', 'attested', 1, current_date + 20, '18:00', '06:00', 'hour', 600, 500, '', 'free'),
+  ('30000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000003', 'Pediatrie', 'attested', 1, current_date + 14, '19:00', '07:00', 'hour', 620, 520, '', 'free'),
+  ('30000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000003', 'LSPP', 'both', 1, current_date + 5, '08:00', '20:00', 'fixed', 7000, 6000, 'LSPP pro děti a dorost', 'free'),
   -- rezervované (čekají na potvrzení)
-  ('30000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000001', 'Chirurgie', 'supervised', 2, current_date + 10, '18:00', '06:00', 'hour', 480, '', 'reserved'),
-  ('30000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000002', 'Interna', 'attested', 1, current_date + 8, '18:00', '06:00', 'hour', 600, '', 'reserved'),
+  ('30000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000001', 'Chirurgie', 'supervised', 2, current_date + 10, '18:00', '06:00', 'hour', 480, 380, '', 'reserved'),
+  ('30000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000002', 'Interna', 'attested', 1, current_date + 8, '18:00', '06:00', 'hour', 600, 500, '', 'reserved'),
   -- potvrzené
-  ('30000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000001', 'ARO', 'attested', 1, current_date + 3, '07:00', '07:00', 'fixed', 14000, '24h služba', 'confirmed'),
-  ('30000000-0000-4000-8000-000000000010', '10000000-0000-4000-8000-000000000003', 'Pediatrie', 'supervised', 2, current_date - 1, '19:00', '07:00', 'hour', 500, '', 'confirmed'),
+  ('30000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000001', 'ARO', 'attested', 1, current_date + 3, '07:00', '07:00', 'fixed', 14000, 13000, '24h služba', 'confirmed'),
+  ('30000000-0000-4000-8000-000000000010', '10000000-0000-4000-8000-000000000003', 'Pediatrie', 'supervised', 2, current_date - 1, '19:00', '07:00', 'hour', 500, 400, '', 'confirmed'),
   -- odsloužené
-  ('30000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000001', 'Chirurgie', 'attested', 1, current_date - 3, '18:00', '06:00', 'hour', 650, '', 'done'),
-  ('30000000-0000-4000-8000-000000000012', '10000000-0000-4000-8000-000000000002', 'Interna', 'attested', 1, current_date - 2, '18:00', '06:00', 'hour', 600, '', 'done'),
-  ('30000000-0000-4000-8000-000000000013', '10000000-0000-4000-8000-000000000003', 'LSPP', 'both', 1, current_date - 4, '08:00', '20:00', 'fixed', 7000, '', 'done'),
+  ('30000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000001', 'Chirurgie', 'attested', 1, current_date - 3, '18:00', '06:00', 'hour', 650, 550, '', 'done'),
+  ('30000000-0000-4000-8000-000000000012', '10000000-0000-4000-8000-000000000002', 'Interna', 'attested', 1, current_date - 2, '18:00', '06:00', 'hour', 600, 500, '', 'done'),
+  ('30000000-0000-4000-8000-000000000013', '10000000-0000-4000-8000-000000000003', 'LSPP', 'both', 1, current_date - 4, '08:00', '20:00', 'fixed', 7000, 6000, '', 'done'),
   -- neproběhla a zrušená
-  ('30000000-0000-4000-8000-000000000014', '10000000-0000-4000-8000-000000000002', 'Interna', 'attested', 1, current_date - 6, '18:00', '06:00', 'hour', 600, '', 'missed'),
-  ('30000000-0000-4000-8000-000000000015', '10000000-0000-4000-8000-000000000003', 'Gynekologie a porodnictví', 'attested', 1, current_date + 15, '18:00', '06:00', 'hour', 700, '', 'cancelled')
+  ('30000000-0000-4000-8000-000000000014', '10000000-0000-4000-8000-000000000002', 'Interna', 'attested', 1, current_date - 6, '18:00', '06:00', 'hour', 600, 500, '', 'missed'),
+  ('30000000-0000-4000-8000-000000000015', '10000000-0000-4000-8000-000000000003', 'Gynekologie a porodnictví', 'attested', 1, current_date + 15, '18:00', '06:00', 'hour', 700, 600, '', 'cancelled')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO shift_claims (id, shift_id, doctor_id, status) VALUES

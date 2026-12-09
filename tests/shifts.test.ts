@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { claimBlocker, hourlyRate, matchesFilter, monthlySummary, shiftHours, shiftPay, toCsv } from "../lib/shifts.ts";
+import {
+  claimBlocker,
+  doctorRateFrom,
+  doctorWarnings,
+  forDoctor,
+  forHospital,
+  hourlyRate,
+  matchesFilter,
+  monthlySummary,
+  shiftHours,
+  shiftPay,
+  toCsv,
+} from "../lib/shifts.ts";
 
 const night = { timeFrom: "18:00:00", timeTo: "06:00:00", rateType: "hour" as const, rate: 600 };
 
@@ -26,15 +38,32 @@ test("filtr volných služeb", () => {
   assert.ok(!matchesFilter(shift, { minRate: 700 }));
 });
 
-test("měsíční přehled sčítá per nemocnice a per lékař", () => {
+test("měsíční přehled sčítá fakturaci, výplaty a marži", () => {
   const rows = [
-    { ...night, hospital: "Nemocnice A", doctor: "MUDr. X" },
-    { ...night, hospital: "Nemocnice A", doctor: "MUDr. Y" },
-    { ...night, rateType: "fixed" as const, rate: 5000, hospital: "Nemocnice B", doctor: "MUDr. X" },
+    { ...night, doctorRate: 500, hospital: "Nemocnice A", doctor: "MUDr. X" },
+    { ...night, doctorRate: 500, hospital: "Nemocnice A", doctor: "MUDr. Y" },
+    { ...night, rateType: "fixed" as const, rate: 5000, doctorRate: 4000, hospital: "Nemocnice B", doctor: "MUDr. X" },
   ];
-  const { hospitals, doctors } = monthlySummary(rows);
-  assert.deepEqual(hospitals[0], { name: "Nemocnice A", shifts: 2, hours: 24, amount: 14400 });
-  assert.deepEqual(doctors[0], { name: "MUDr. X", shifts: 2, hours: 24, amount: 12200 });
+  const { hospitals, doctors, totals } = monthlySummary(rows);
+  assert.deepEqual(hospitals[0], { name: "Nemocnice A", shifts: 2, hours: 24, amount: 14400, margin: 2400 });
+  assert.deepEqual(doctors[0], { name: "MUDr. X", shifts: 2, hours: 24, amount: 10000, margin: 2200 });
+  assert.deepEqual(totals, { billing: 19400, payouts: 16000, margin: 3400 });
+});
+
+test("odměna lékaře z ceny a marže, pohledy rolí", () => {
+  assert.equal(doctorRateFrom(600, 0), 600);
+  assert.equal(doctorRateFrom(600, 25), 450);
+  const shift = { ...night, doctorRate: 500 };
+  assert.deepEqual(forDoctor(shift), { ...night, rate: 500 });
+  assert.deepEqual(forHospital(shift), night);
+  assert.ok(!("doctorRate" in forDoctor(shift)));
+});
+
+test("upozornění na roční hodiny a měsíční limit DPP", () => {
+  assert.deepEqual(doctorWarnings(100, 5000, null), []);
+  assert.equal(doctorWarnings(301, 5000, null).length, 1);
+  assert.equal(doctorWarnings(100, 5000, 4000).length, 1);
+  assert.deepEqual(doctorWarnings(100, 3000, 4000), []);
 });
 
 test("CSV se středníky a uvozovkami", () => {

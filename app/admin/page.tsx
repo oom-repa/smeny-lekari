@@ -1,8 +1,8 @@
-import { approveDoctor, closeShift, confirmShift, releaseShift } from "@/app/actions";
+import { approveDoctor, closeShift, confirmShift, releaseShift, setDoctorRate } from "@/app/actions";
 import { ShiftInfo, StatusBadge } from "@/components/shift-info";
 import { requireAdmin } from "@/lib/access";
 import { allShifts, claimedShifts, pendingDoctors } from "@/lib/queries";
-import { formatDate, formatTime } from "@/lib/shifts";
+import { formatCzk, formatDate, formatTime, shiftPay } from "@/lib/shifts";
 
 export default async function AdminPage() {
   await requireAdmin();
@@ -44,7 +44,7 @@ export default async function AdminPage() {
           <li key={shift.id} className="card flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-sm font-medium text-slate-500">{hospital.name}</div>
-              <ShiftInfo shift={shift} />
+              <ShiftInfo shift={shift} doctorRate={shift.doctorRate} />
               <div className="text-sm">
                 Lékař: <b>{doctor.name}</b> ({doctor.specialty})
                 {!doctor.approved && <span className="ml-2 text-amber-700">neschválený – nejdřív schvalte</span>}
@@ -73,7 +73,7 @@ export default async function AdminPage() {
               <div className="text-sm font-medium text-slate-500">
                 {hospital.name} · {doctor.name}
               </div>
-              <ShiftInfo shift={shift} />
+              <ShiftInfo shift={shift} doctorRate={shift.doctorRate} />
             </div>
             <div className="flex gap-2">
               <form action={closeShift.bind(null, shift.id, "done")}>
@@ -96,6 +96,9 @@ export default async function AdminPage() {
               <th className="p-2">Nemocnice</th>
               <th className="p-2">Odbornost</th>
               <th className="p-2">Lékař</th>
+              <th className="p-2 text-right">Cena pro nemocnici</th>
+              <th className="p-2">Odměna lékaře</th>
+              <th className="p-2 text-right">Marže</th>
               <th className="p-2">Stav</th>
             </tr>
           </thead>
@@ -108,6 +111,27 @@ export default async function AdminPage() {
                 <td className="p-2">{hospital}</td>
                 <td className="p-2">{shift.specialty}</td>
                 <td className="p-2">{doctor ?? "–"}</td>
+                <td className="p-2 text-right whitespace-nowrap">
+                  {formatCzk(shift.rate)}
+                  {shift.rateType === "hour" ? "/h" : " fix"}
+                </td>
+                <td className="p-2">
+                  <form action={setDoctorRate.bind(null, shift.id)} className="flex items-center gap-1">
+                    <input
+                      name="doctorRate"
+                      type="number"
+                      min={0}
+                      defaultValue={shift.doctorRate}
+                      aria-label="Odměna lékaře"
+                      className="w-24 rounded border border-slate-300 px-2 py-1 text-right"
+                    />
+                    <span className="text-slate-500">{shift.rateType === "hour" ? "/h" : "fix"}</span>
+                    <button className="btn px-2 py-1 text-xs">Uložit</button>
+                  </form>
+                </td>
+                <td className="p-2 text-right whitespace-nowrap">
+                  {formatCzk(shiftPay(shift) - shiftPay({ ...shift, rate: shift.doctorRate }))}
+                </td>
                 <td className="p-2">
                   <StatusBadge status={shift.status} />
                 </td>
