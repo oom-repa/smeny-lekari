@@ -101,6 +101,21 @@ export function matchesFilter(
   return true;
 }
 
+type DoctorQualification = { approved: boolean; specialty: string; attested: boolean };
+type ShiftRequirement = { specialty: string; attestationReq: string };
+
+/**
+ * Proč lékař službu vzít nemůže (text pro UI), nebo null, když může.
+ * Vyžaduje schválený účet, stejnou odbornost a atestaci, pokud ji služba chce
+ * („pod dohledem“ a „obojí“ zvládne atestovaný i neatestovaný).
+ */
+export function claimBlocker(doctor: DoctorQualification, shift: ShiftRequirement): string | null {
+  if (!doctor.approved) return "čeká na schválení";
+  if (doctor.specialty !== shift.specialty) return "jiná odbornost";
+  if (shift.attestationReq === "attested" && !doctor.attested) return "vyžaduje atestaci";
+  return null;
+}
+
 export type DoneShift = ShiftRate & { hospital: string; doctor: string };
 export type SummaryRow = { name: string; shifts: number; hours: number; amount: number };
 
