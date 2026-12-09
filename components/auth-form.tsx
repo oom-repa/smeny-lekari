@@ -38,7 +38,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     <form onSubmit={submit} className="mx-auto mt-16 flex max-w-sm flex-col gap-3 px-4">
       <h1 className="text-2xl font-bold">{mode === "sign-up" ? "Registrace" : "Přihlášení"}</h1>
       {mode === "sign-up" && <input name="name" placeholder="Jméno" required className="input" />}
-      <input name="email" type={mode === "sign-up" ? "email" : "text"} inputMode="email" placeholder={mode === "sign-up" ? "E-mail" : "E-mail nebo demo1–demo3"} required className="input" />
+      <input name="email" type={mode === "sign-up" ? "email" : "text"} inputMode="email" placeholder={mode === "sign-up" ? "E-mail" : "E-mail nebo demo jméno (např. lekar.pepa)"} required className="input" />
       <input name="password" type="password" placeholder="Heslo (aspoň 8 znaků)" minLength={mode === "sign-up" ? 8 : undefined} required className="input" />
       {error && <p className="text-red-600">{error}</p>}
       <button disabled={pending} className="btn-primary">
@@ -59,7 +59,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           {/* Server jméno demo účtu přeloží na jeho e-mail a heslo (lib/demo-account.ts). */}
           {DEMO_ACCOUNTS.map((a) => (
             <button key={a.login} type="button" disabled={pending} onClick={() => signIn(a.login, DEMO_PASSWORD_INPUT)} className="btn">
-              Vyzkoušet jako {a.label} <span className="text-slate-500">({a.login})</span>
+              Vyzkoušet jako {a.title} <span className="text-slate-500">– {a.login}</span>
             </button>
           ))}
           <p className="text-xs text-slate-500">

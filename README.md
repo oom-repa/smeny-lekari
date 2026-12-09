@@ -6,13 +6,13 @@ Marketplace lékařských služeb (PoC): nemocnice vypíše službu, lékař si 
 
 Vyzkoušení bez registrace: na přihlašovací stránce tlačítka „Vyzkoušet jako …“, ručně jméno a heslo `demo`:
 
-| Jméno | Role |
-|---|---|
-| `demo1` | lékař (předem schválený) |
-| `demo2` | nemocnice |
-| `demo3` | provozovatel (admin) |
+| Jméno | Role | V appce |
+|---|---|---|
+| `lekar.pepa` | lékař (předem schválený) | MUDr. Pepa Dvořák, interna, 3 ukázkové služby |
+| `nemocnice.velka` | nemocnice | Nemocnice Velká (Interní oddělení, Lesná), 3 volné služby |
+| `provozovatel` | provozovatel (admin) | Provozovatel, vidí jen ukázková data |
 
-Starší `demo` / `demo` funguje dál jako provozovatel. Server jméno přeloží na skrytý technický e-mail demo účtu (`…@smeny-lekari-demo.cz`, uživatel ho nevidí) a heslo z env `DEMO_PASSWORD` (`lib/demo-account.ts`). Role demo účtů jsou dané v kódu.
+Skryté aliasy (na stránce se neukazují): `demo` a `demo3` = provozovatel, `demo1` = lékař, `demo2` = nemocnice. Server jméno přeloží na skrytý technický e-mail demo účtu (`…@smeny-lekari-demo.cz`, uživatel ho nevidí) a heslo z env `DEMO_PASSWORD` (`lib/demo-account.ts`). Role a zobrazovaná jména demo účtů jsou dané v kódu (`DEMO_ACCOUNTS`); technické e-maily se nezměnily, takže existující účty zůstanou a dřívější výchozí jména se při buildu / přihlášení přepíšou na nová.
 
 Demo účty i ukázková data vznikají samy, nic se nespouští ručně:
 - **Build** (`vercel-build`: migrace → `scripts/demo-setup.mjs` → `next build`, jen produkce): nahraje `seed.sql`, pokud v databázi ještě není, a založí demo účty přímo ve schématu `neon_auth` (Neon Auth / Managed Better Auth drží uživatele v téže databázi): `neon_auth."user"` s `"emailVerified" = true` (přihlášení projde i se zapnutým ověřováním e-mailů) a `neon_auth.account` (`providerId = 'credential'`) s hashem hesla ve formátu Better Auth (scrypt, `lib/demo-users.ts`; test ho ověřuje knihovnou Better Auth). K tomu profil s rolí. Idempotentní: existující účty se nezdvojí, heslo se srovná s aktuálním `DEMO_PASSWORD`. Přímý zápis nepotřebuje trusted domains ani webhook registrací.

@@ -14,10 +14,29 @@ import { ensureDemoUsers, hashPassword, verifyPassword, type Queryable } from ".
 
 const secret = "vymyslene-heslo-pro-test";
 
-test("demo1–demo3 s heslem demo se přeloží na své demo účty", () => {
+test("personalizovaná jména s heslem demo se přeloží na své demo účty", () => {
+  assert.deepEqual(resolveDemoLogin("lekar.pepa", "demo", secret), { email: DEMO_DOCTOR_EMAIL, password: secret });
+  assert.deepEqual(resolveDemoLogin("nemocnice.velka", "demo", secret), { email: DEMO_HOSPITAL_EMAIL, password: secret });
+  assert.deepEqual(resolveDemoLogin(" Provozovatel ", "demo", secret), { email: DEMO_EMAIL, password: secret });
+});
+
+test("demo1–demo3 zůstávají skrytými aliasy", () => {
   assert.deepEqual(resolveDemoLogin("demo1", "demo", secret), { email: DEMO_DOCTOR_EMAIL, password: secret });
   assert.deepEqual(resolveDemoLogin("demo2", "demo", secret), { email: DEMO_HOSPITAL_EMAIL, password: secret });
   assert.deepEqual(resolveDemoLogin(" Demo3 ", "demo", secret), { email: DEMO_EMAIL, password: secret });
+});
+
+test("přihlašovací jména: malá písmena bez diakritiky, role.jméno, jeden účet na roli", () => {
+  for (const a of DEMO_ACCOUNTS) assert.match(a.login, /^[a-z]+(\.[a-z]+)?$/);
+  assert.equal(new Set(DEMO_ACCOUNTS.map((a) => a.role)).size, DEMO_ACCOUNTS.length);
+  const logins = DEMO_ACCOUNTS.flatMap((a) => [a.login, ...a.aliases]);
+  assert.equal(new Set(logins).size, logins.length);
+});
+
+test("zobrazované jméno odpovídá přihlašovacímu", () => {
+  assert.equal(demoAccountByLogin("lekar.pepa")?.name, "MUDr. Pepa Dvořák");
+  assert.equal(demoAccountByLogin("nemocnice.velka")?.name, "Nemocnice Velká");
+  assert.equal(demoAccountByLogin("provozovatel")?.name, "Provozovatel");
 });
 
 test("demo / demo zůstává aliasem provozovatele", () => {
@@ -28,12 +47,13 @@ test("demo / demo zůstává aliasem provozovatele", () => {
 test("pořadí rolí: lékař, nemocnice, provozovatel", () => {
   assert.deepEqual(
     DEMO_ACCOUNTS.map((a) => [a.login, a.role]),
-    [["demo1", "doctor"], ["demo2", "hospital"], ["demo3", "admin"]],
+    [["lekar.pepa", "doctor"], ["nemocnice.velka", "hospital"], ["provozovatel", "admin"]],
   );
 });
 
 test("ostatní přihlášení a chybějící heslo zůstanou beze změny", () => {
-  assert.deepEqual(resolveDemoLogin("demo1", "spatne", secret), { email: "demo1", password: "spatne" });
+  assert.deepEqual(resolveDemoLogin("lekar.pepa", "spatne", secret), { email: "lekar.pepa", password: "spatne" });
+  assert.deepEqual(resolveDemoLogin("lekar", "demo", secret), { email: "lekar", password: "demo" });
   assert.deepEqual(resolveDemoLogin("demo4", "demo", secret), { email: "demo4", password: "demo" });
   assert.deepEqual(resolveDemoLogin("demo-lekar", "demo", secret), { email: "demo-lekar", password: "demo" });
   assert.deepEqual(resolveDemoLogin("jan@firma.cz", "demo", secret), { email: "jan@firma.cz", password: "demo" });

@@ -14,7 +14,8 @@ import { DEMO_ACCOUNTS, type DemoAccount } from "./demo-account.ts";
  * označí jako ověřený, takže přihlášení projde i se zapnutým ověřováním e-mailů.
  * Heslo se při každém volání srovná s DEMO_PASSWORD (po změně env se přepíše).
  *
- * Každý demo účet dostane i profil se správnou rolí (provozovatel, nemocnice, schválený lékař).
+ * Každý demo účet dostane i profil se správnou rolí (provozovatel, nemocnice, schválený lékař)
+ * a zobrazované jméno z DEMO_ACCOUNTS (starší výchozí jména „MUDr. Demo Lékař“ / „Demo nemocnice Lesná“ se přepíšou).
  * Pracuje jen s ukázkovými daty demo účtů.
  */
 
@@ -83,7 +84,11 @@ async function ensureAuthUser(client: Queryable, account: DemoAccount, password:
     ).rows;
     created.push(account.email);
   } else {
-    await client.query(`UPDATE neon_auth."user" SET "emailVerified" = true WHERE id::text = $1 AND "emailVerified" IS NOT true`, [user.id]);
+    await client.query(
+      `UPDATE neon_auth."user" SET "emailVerified" = true, name = $2
+       WHERE id::text = $1 AND ("emailVerified" IS NOT true OR name IS DISTINCT FROM $2)`,
+      [user.id, account.name],
+    );
   }
   const userId = String(user.id);
 
@@ -129,9 +134,10 @@ export async function ensureDemoProfile(client: Queryable, userId: string, accou
   if (account.role === "hospital") {
     await client.query(
       `INSERT INTO hospitals (user_id, name, department, contact_name, phone, email, city, region)
-       VALUES ($1, 'Demo nemocnice Lesná', 'Interní oddělení', 'MUDr. Demo Primář', '+420 600 000 000', $2, 'Lesná', 'Vysočina')
-       ON CONFLICT (user_id) DO NOTHING`,
-      [userId, account.email],
+       VALUES ($1, $2, 'Interní oddělení', 'MUDr. Hana Horáková', '+420 600 000 000', $3, 'Lesná', 'Vysočina')
+       ON CONFLICT (user_id) DO UPDATE SET name = EXCLUDED.name, contact_name = EXCLUDED.contact_name
+       WHERE hospitals.name = 'Demo nemocnice Lesná'`, // starší výchozí jméno → nové; vlastní úpravy zůstanou
+      [userId, account.name, account.email],
     );
   }
   if (account.role === "doctor") {
@@ -142,6 +148,8 @@ export async function ensureDemoProfile(client: Queryable, userId: string, accou
       [userId, account.name, account.email],
     );
     await client.query(`UPDATE doctors SET approved = true WHERE user_id = $1 AND NOT approved`, [userId]);
+    // Starší výchozí jméno → nové; vlastní úpravy zůstanou (denní obnova profil stejně založí znovu).
+    await client.query(`UPDATE doctors SET name = $2 WHERE user_id = $1 AND name = 'MUDr. Demo Lékař'`, [userId, account.name]);
   }
 }
 

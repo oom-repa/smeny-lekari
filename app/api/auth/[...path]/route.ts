@@ -38,7 +38,7 @@ export async function POST(request: Request, context: Context) {
   return auth().handler().POST(demo.signIn(), context);
 }
 
-// Přihlášení `demo1`–`demo3` (nebo `demo`) s heslem `demo` přeloží na demo účet;
+// Přihlášení demo jménem (`lekar.pepa`, `nemocnice.velka`, `provozovatel`; skryté aliasy `demo`, `demo1`–`demo3`) s heslem `demo` přeloží na demo účet;
 // jeho heslo je jen v env DEMO_PASSWORD. Pro ostatní přihlášení vrací null.
 async function demoLogin(request: Request) {
   const url = new URL(request.url);

@@ -1,6 +1,6 @@
 // Demo při buildu (po migracích), idempotentně a bez ručních kroků:
 // 1) fiktivní data ze seed.sql, pokud v databázi ještě nejsou (pak je jednou denně obnovuje cron),
-// 2) demo účty demo1–demo3 v Neon Auth s heslem z env DEMO_PASSWORD a jejich role (lib/demo-users.ts).
+// 2) demo účty (lekar.pepa, nemocnice.velka, provozovatel) v Neon Auth s heslem z env DEMO_PASSWORD a jejich role (lib/demo-users.ts).
 // Na Vercelu běží jen při produkčním buildu. Chyba build nezastaví: demo účet se pak založí
 // při prvním přihlášení (app/api/auth/[...path]).
 import { readFile } from "node:fs/promises";
