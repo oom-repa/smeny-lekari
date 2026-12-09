@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { doctors, hospitals, shiftClaims, shifts } from "@/lib/schema";
+import { doctors, feedback, hospitals, shiftClaims, shifts } from "@/lib/schema";
 
 // Každý dotaz vrací jen to, co daná role smí vidět (kontakty až po potvrzení adminem).
 
@@ -104,4 +104,9 @@ export function doneShifts(from: string, to: string) {
     .innerJoin(shiftClaims, activeClaim)
     .innerJoin(doctors, eq(doctors.id, shiftClaims.doctorId))
     .where(and(eq(shifts.status, "done"), gte(shifts.date, from), lt(shifts.date, to)));
+}
+
+/** Zpětná vazba a poptávky, nejnovější nahoře. */
+export function allFeedback() {
+  return db().select().from(feedback).orderBy(desc(feedback.createdAt)).limit(200);
 }

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { cancelShift } from "@/app/actions";
+import { FeedbackQuestion } from "@/components/feedback";
 import { ShiftInfo, StatusBadge } from "@/components/shift-info";
 import { requireHospital } from "@/lib/access";
 import { hospitalShifts } from "@/lib/queries";
 
-export default async function HospitalPage() {
+export default async function HospitalPage({ searchParams }: { searchParams: Promise<{ vypsano?: string }> }) {
   const hospital = await requireHospital();
+  const { vypsano } = await searchParams;
   const rows = await hospitalShifts(hospital.id);
 
   return (
@@ -18,6 +20,12 @@ export default async function HospitalPage() {
           + Vypsat službu
         </Link>
       </div>
+      {vypsano && (
+        <>
+          <p className="mb-3 rounded bg-emerald-50 p-3 text-sm text-emerald-800">Služba je vypsaná, lékaři ji teď vidí.</p>
+          <FeedbackQuestion context="after_create" />
+        </>
+      )}
       {rows.length === 0 && <p className="text-slate-500">Zatím žádné služby.</p>}
       <ul className="flex flex-col gap-3">
         {rows.map(({ shift, doctor }) => (
