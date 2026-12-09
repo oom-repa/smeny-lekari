@@ -2,6 +2,7 @@
 
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { assertDemoDoctor, assertDemoShift } from "@/lib/demo-guard";
 import { redirect } from "next/navigation";
 import { getProfile, requireAdmin, requireDoctor, requireHospital } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
@@ -126,14 +127,14 @@ export async function claimShift(shiftId: string) {
 // --- Admin ---
 
 export async function approveDoctor(doctorId: string) {
-  await requireAdmin();
+  await assertDemoDoctor(await requireAdmin(), doctorId);
   await db().update(doctors).set({ approved: true }).where(eq(doctors.id, doctorId));
   revalidatePath("/admin");
 }
 
 /** Potvrzení rezervace: rezervovaná → potvrzená, stranám se odkryjí kontakty. Lékař musí být schválený. */
 export async function confirmShift(shiftId: string) {
-  await requireAdmin();
+  await assertDemoShift(await requireAdmin(), shiftId);
   const [row] = await db()
     .select({ approved: doctors.approved })
     .from(shiftClaims)
@@ -149,7 +150,7 @@ export async function confirmShift(shiftId: string) {
 
 /** Po termínu: odslouženo / neproběhlo. */
 export async function closeShift(shiftId: string, status: "done" | "missed") {
-  await requireAdmin();
+  await assertDemoShift(await requireAdmin(), shiftId);
   await db()
     .update(shifts)
     .set({ status })

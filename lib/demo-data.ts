@@ -1,5 +1,8 @@
-import { eq } from "drizzle-orm";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "./db";
+import { DEMO_EMAILS, demoAccount } from "./demo-account";
 import { demoSeeded, doctors, hospitals, profiles, shiftClaims, shifts } from "./schema";
 
 // Ukázková data pro nového uživatele, ať po přihlášení nekončí na volbě role a prázdném seznamu:
@@ -34,6 +37,7 @@ const shiftDefaults = { attestationReq: "both", position: 1, rateType: "hour", n
 /** Založí uživateli ukázková data, pokud ještě žádná nedostal a nemá vlastní. Idempotentní. */
 export async function ensureDemoData(user: User) {
   try {
+    await ensureDemoAccount(user);
     const [done] = await db().select().from(demoSeeded).where(eq(demoSeeded.userId, user.id));
     if (done) return;
     await db().transaction(async (tx) => {
@@ -82,4 +86,93 @@ export async function ensureDemoData(user: User) {
   } catch (error) {
     console.error("Ukázková data se nepodařilo založit", error); // appka funguje i bez nich
   }
+}
+
+/**
+ * Demo účty (lib/demo-account.ts) mají roli danou předem: provozovatel, nemocnice, nebo
+ * předem schválený lékař. Profil se založí při prvním přihlášení a po denní obnově.
+ */
+async function ensureDemoAccount(user: User) {
+  const account = demoAccount(user.email);
+  if (!account) return;
+  await db().transaction(async (tx) => {
+    const [profile] = await tx.select().from(profiles).where(eq(profiles.userId, user.id));
+    if (profile) return;
+    await tx.insert(profiles).values({ userId: user.id, role: account.role, email: account.email }).onConflictDoNothing();
+    if (account.role === "hospital") {
+      await tx.insert(hospitals).values({
+        userId: user.id,
+        name: "Demo nemocnice Lesná",
+        department: "Interní oddělení",
+        contactName: "MUDr. Demo Primář",
+        phone: "+420 600 000 000",
+        email: account.email,
+        city: "Lesná",
+        region: "Vysočina",
+      });
+    }
+    if (account.role === "doctor") {
+      await tx.insert(doctors).values({
+        userId: user.id,
+        name: account.name,
+        specialty: "Interna",
+        attested: true,
+        attestedYear: 2014,
+        phone: "+420 700 000 000",
+        email: account.email,
+        city: "Praha",
+        note: "Ukázkový lékař, předem schválený.",
+        termsAccepted: true,
+        approved: true,
+      });
+    }
+  });
+}
+
+/**
+ * Denní obnova ukázkových dat (app/api/demo-reset, Vercel cron): smaže, co nadělaly demo účty,
+ * vrátí fiktivní data ze seed.sql do výchozího stavu a demo účtům založí profil a ukázková data znovu.
+ * Skutečné účty a jejich data zůstanou; služby skutečných nemocnic, které si vzal demo lékař, se uvolní.
+ */
+export async function resetDemoData() {
+  const seedSql = await readFile(path.join(process.cwd(), "seed.sql"), "utf8");
+  const demoUsers = await db()
+    .select({ id: profiles.userId, email: profiles.email })
+    .from(profiles)
+    .where(inArray(profiles.email, DEMO_EMAILS));
+  const ids = demoUsers.map((u) => u.id);
+
+  await db().transaction(async (tx) => {
+    if (ids.length) {
+      const userIds = sql.join(ids.map((id) => sql`${id}`), sql`, `);
+      const demoDoctors = sql`(SELECT id FROM doctors WHERE user_id IN (${userIds}))`;
+      const demoHospitals = sql`(SELECT id FROM hospitals WHERE user_id IN (${userIds}))`;
+      // Služby skutečných nemocnic, které si vzal demo lékař, se vrátí mezi volné.
+      await tx.execute(sql`
+        UPDATE shifts SET status = 'free'
+        WHERE status IN ('reserved', 'confirmed')
+          AND id IN (SELECT shift_id FROM shift_claims WHERE status = 'active' AND doctor_id IN ${demoDoctors})
+          AND hospital_id NOT IN (SELECT id FROM hospitals WHERE user_id LIKE 'seed-%' OR user_id IN (${userIds}))`);
+      // Služby demo nemocnice a ukázkové služby demo lékaře (seed služby se jen obnoví níž).
+      await tx.execute(sql`
+        CREATE TEMP TABLE demo_doomed ON COMMIT DROP AS
+        SELECT s.id FROM shifts s JOIN hospitals h ON h.id = s.hospital_id
+        WHERE s.hospital_id IN ${demoHospitals}
+           OR (h.user_id LIKE 'seed-%' AND s.id::text NOT LIKE '30000000-%'
+               AND s.id IN (SELECT shift_id FROM shift_claims WHERE doctor_id IN ${demoDoctors}))`);
+      await tx.execute(sql`
+        DELETE FROM shift_claims
+        WHERE shift_id IN (SELECT id FROM demo_doomed) OR doctor_id IN ${demoDoctors}`);
+      await tx.execute(sql`DELETE FROM shifts WHERE id IN (SELECT id FROM demo_doomed)`);
+      await tx.delete(doctors).where(inArray(doctors.userId, ids));
+      await tx.delete(hospitals).where(inArray(hospitals.userId, ids));
+      await tx.delete(profiles).where(inArray(profiles.userId, ids));
+      await tx.delete(demoSeeded).where(inArray(demoSeeded.userId, ids));
+    }
+    // Fiktivní data ze seedu do výchozího stavu (včetně rezervací jejich služeb).
+    await tx.execute(sql.raw(seedSql));
+  });
+
+  for (const user of demoUsers) await ensureDemoData(user);
+  return { demoAccounts: demoUsers.length };
 }

@@ -4,9 +4,9 @@ import { overview } from "@/lib/overview";
 import { YEARLY_HOURS_LIMIT, formatCzk, type SummaryRow } from "@/lib/shifts";
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ mesic?: string }> }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const month = (await searchParams).mesic || currentMonth();
-  const { hospitals, doctors, yearHours } = await overview(month);
+  const { hospitals, doctors, yearHours } = await overview(month, admin);
   const total = (rows: SummaryRow[]) => rows.reduce((s, r) => s + r.amount, 0);
 
   return (

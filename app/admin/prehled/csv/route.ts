@@ -5,9 +5,9 @@ import { toCsv } from "@/lib/shifts";
 
 /** CSV měsíčního přehledu: řádky nemocnic (fakturace) a lékařů (výplaty). */
 export async function GET(request: Request) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const month = new URL(request.url).searchParams.get("mesic") || currentMonth();
-  const { hospitals, doctors, yearHours } = await overview(month);
+  const { hospitals, doctors, yearHours } = await overview(month, admin);
   const rows = [
     ...hospitals.map((r) => ["fakturace", r.name, r.shifts, r.hours, r.amount, ""]),
     ...doctors.map((r) => ["výplata", r.name, r.shifts, r.hours, r.amount, yearHours.get(r.name) ?? 0]),

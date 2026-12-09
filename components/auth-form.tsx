@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { DEMO_ACCOUNTS, DEMO_LOGIN } from "@/lib/demo-account";
 
 export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [error, setError] = useState("");
@@ -12,15 +13,17 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    await signIn(String(form.get("email")), String(form.get("password")), String(form.get("name")));
+  }
+
+  async function signIn(email: string, password: string, name = "") {
     setPending(true);
     setError("");
-    const email = String(form.get("email"));
-    const password = String(form.get("password"));
     try {
       // @neon/auth při chybě (např. špatné heslo) výjimku vyhazuje, jindy ji vrací v `error`.
       const { error } =
         mode === "sign-up"
-          ? await authClient.signUp.email({ email, password, name: String(form.get("name")) })
+          ? await authClient.signUp.email({ email, password, name })
           : await authClient.signIn.email({ email, password });
       if (error) throw error;
       window.location.replace("/");
@@ -50,7 +53,17 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           Nemám účet – registrace
         </Link>
       )}
-      {mode === "sign-in" && <p className="text-xs opacity-60">Vyzkoušení: jméno demo, heslo demo</p>}
+      {mode === "sign-in" && (
+        <div className="mt-4 flex flex-col gap-2 border-t border-slate-200 pt-4">
+          <p className="text-sm text-slate-500">Bez registrace, na ukázkových datech:</p>
+          {/* Server jméno demo účtu přeloží na jeho e-mail a heslo (lib/demo-account.ts). */}
+          {DEMO_ACCOUNTS.map((a) => (
+            <button key={a.login} type="button" disabled={pending} onClick={() => signIn(a.login, DEMO_LOGIN)} className="btn">
+              Vyzkoušet jako {a.label}
+            </button>
+          ))}
+        </div>
+      )}
     </form>
   );
 }
