@@ -58,7 +58,9 @@ Poptávka: nemocnice. Nabídka: mladí lékaři bez kmenové nemocnice a atestov
 
 - **Nemocnice** (`/nemocnice`, `/nemocnice/nova`): profil, vypisování služeb (i přes půlnoc, např. 18:00–06:00), stav služeb, lékař se zobrazí až po potvrzení.
 - **Lékař** (`/sluzby`, `/moje`): volné služby s filtrem (odbornost, kraj, datum, min. Kč/h), „Vzít službu“, moje služby s orientačním výdělkem. Kontakt na nemocnici až po schválení účtu a potvrzení rezervace.
-- **Admin** (`/admin`, `/admin/prehled`): schvalování lékařů, potvrzení rezervací, odslouženo / neproběhlo, měsíční přehled per nemocnice a per lékař (varování nad 300 h/rok), export CSV.
+- **Admin** (`/admin`, `/admin/prehled`): schvalování lékařů, potvrzení rezervací, odslouženo / neproběhlo, úprava odměny lékaře u služby, měsíční přehled per nemocnice a per lékař (fakturace, výplaty, marže; varování nad 300 h/rok a nad měsíčním limitem DPP), export CSV.
+
+**Dvě částky u služby:** `rate` je cena pro nemocnici, `doctor_rate` odměna lékaře (stejný typ sazby, hodinová nebo fix). Při vypsání se odměna spočítá jako cena minus marže z env `MARGIN_PERCENT`, admin ji pak může upravit. Lékař vidí jen odměnu, nemocnice jen cenu (`forDoctor` / `forHospital` v `lib/shifts.ts`, použité v `lib/queries.ts`). Měsíční limit DPP pro upozornění je v env `DPP_MONTHLY_LIMIT`. Demo účet smí upravovat odměnu jen u služeb fiktivních nemocnic ze seedu.
 
 Po registraci si uživatel na `/profil` zvolí roli nemocnice / lékař. Admina nastaví `npm run db:make-admin -- <email>` (uživatel se nejdřív zaregistruje).
 
