@@ -1,4 +1,4 @@
-import { approveDoctor, closeShift, confirmShift, setDoctorRate } from "@/app/actions";
+import { approveDoctor, closeShift, confirmShift, releaseShift, setDoctorRate } from "@/app/actions";
 import { ShiftInfo, StatusBadge } from "@/components/shift-info";
 import { requireAdmin } from "@/lib/access";
 import { allShifts, claimedShifts, pendingDoctors } from "@/lib/queries";
@@ -50,11 +50,16 @@ export default async function AdminPage() {
                 {!doctor.approved && <span className="ml-2 text-amber-700">neschválený – nejdřív schvalte</span>}
               </div>
             </div>
-            <form action={confirmShift.bind(null, shift.id)}>
-              <button disabled={!doctor.approved} className="btn-primary">
-                Potvrdit
-              </button>
-            </form>
+            <div className="flex gap-2">
+              <form action={confirmShift.bind(null, shift.id)}>
+                <button disabled={!doctor.approved} className="btn-primary">
+                  Potvrdit
+                </button>
+              </form>
+              <form action={releaseShift.bind(null, shift.id)}>
+                <button className="btn">Vrátit mezi volné</button>
+              </form>
+            </div>
           </li>
         ))}
       </ul>

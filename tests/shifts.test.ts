@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  claimBlocker,
   doctorRateFrom,
   doctorWarnings,
   forDoctor,
@@ -67,4 +68,15 @@ test("upozornění na roční hodiny a měsíční limit DPP", () => {
 
 test("CSV se středníky a uvozovkami", () => {
   assert.equal(toCsv(["a", "b"], [["x;y", 1]]), '﻿a;b\r\n"x;y";1\r\n');
+});
+
+test("službu vezme jen schválený lékař se shodnou odborností a atestací", () => {
+  const doctor = { approved: true, specialty: "Interna", attested: false };
+  const shift = { specialty: "Interna", attestationReq: "both" };
+  assert.equal(claimBlocker(doctor, shift), null);
+  assert.equal(claimBlocker(doctor, { ...shift, attestationReq: "supervised" }), null);
+  assert.equal(claimBlocker({ ...doctor, approved: false }, shift), "čeká na schválení");
+  assert.equal(claimBlocker(doctor, { ...shift, specialty: "Chirurgie" }), "jiná odbornost");
+  assert.equal(claimBlocker(doctor, { ...shift, attestationReq: "attested" }), "vyžaduje atestaci");
+  assert.equal(claimBlocker({ ...doctor, attested: true }, { ...shift, attestationReq: "attested" }), null);
 });

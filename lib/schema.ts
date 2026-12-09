@@ -1,4 +1,4 @@
-import { boolean, date, integer, pgTable, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, integer, pgTable, smallint, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
 
 // Zrcadlí migrations/*.sql – tabulky se zakládají migracemi, ne Drizzlem.
 
@@ -76,3 +76,27 @@ export const demoSeeded = pgTable("demo_seeded", {
   userId: text("user_id").primaryKey(),
   seededAt: timestamp("seeded_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Zpětná vazba z appky (migrations/003_feedback.sql). */
+export const feedback = pgTable("feedback", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kind: text("kind").$type<FeedbackKind>().notNull(),
+  context: text("context").notNull(),
+  rating: smallint("rating"),
+  message: text("message").notNull(),
+  author: text("author").notNull(),
+  ref: text("ref").notNull(),
+  userId: text("user_id"),
+  userEmail: text("user_email").notNull(),
+  role: text("role").notNull(),
+  page: text("page").notNull(),
+  version: text("version").notNull(),
+  userAgent: text("user_agent").notNull(),
+  viewport: text("viewport").notNull(),
+  lastError: text("last_error").notNull(),
+  issueUrl: text("issue_url"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type FeedbackKind = "bug" | "idea" | "impression" | "question" | "demand";
+export type Feedback = typeof feedback.$inferSelect;

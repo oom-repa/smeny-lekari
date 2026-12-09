@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { DEMO_EMAIL } from "@/lib/demo-account";
 import { defaultDoctorRate } from "@/lib/pricing";
+import { claimBlocker } from "@/lib/shifts";
 import { doctors, hospitals, profiles, shiftClaims, shifts } from "@/lib/schema";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
@@ -82,7 +83,7 @@ export async function createShift(form: FormData) {
       note: text(form, "note"),
       status: "free",
     });
-  redirect("/nemocnice");
+  redirect("/nemocnice?vypsano=1");
 }
 
 export async function cancelShift(shiftId: string) {
@@ -114,11 +115,21 @@ export async function cancelShift(shiftId: string) {
  */
 export async function claimShift(shiftId: string) {
   const doctor = await requireDoctor();
+  // Vzít službu smí jen schválený lékař se shodnou odborností a atestací (lib/shifts.ts).
+  const [shift] = await db().select().from(shifts).where(eq(shifts.id, shiftId));
+  if (!shift || claimBlocker(doctor, shift)) redirect("/sluzby?nelze=1");
   const taken = await db().transaction(async (tx) => {
     const updated = await tx
       .update(shifts)
       .set({ status: "reserved" })
-      .where(and(eq(shifts.id, shiftId), eq(shifts.status, "free"), sql`${shifts.date} >= current_date`))
+      .where(
+        and(
+          eq(shifts.id, shiftId),
+          eq(shifts.status, "free"),
+          eq(shifts.specialty, doctor.specialty),
+          sql`${shifts.date} >= current_date`,
+        ),
+      )
       .returning({ id: shifts.id });
     if (!updated.length) return false;
     await tx.insert(shiftClaims).values({ shiftId, doctorId: doctor.id, status: "active" });
@@ -148,6 +159,37 @@ export async function confirmShift(shiftId: string) {
     .update(shifts)
     .set({ status: "confirmed" })
     .where(and(eq(shifts.id, shiftId), eq(shifts.status, "reserved")));
+  revalidatePath("/admin");
+}
+
+/**
+ * Zrušení rezervace: aktivní rezervace se zruší a služba se vrátí mezi volné.
+ * Veřejný demo účet (admin) smí uvolňovat jen služby ukázkových nemocnic ze seedu.
+ */
+export async function releaseShift(shiftId: string) {
+  const admin = await requireAdmin();
+  await db().transaction(async (tx) => {
+    const [row] = await tx
+      .select({ hospitalUserId: hospitals.userId })
+      .from(shifts)
+      .innerJoin(hospitals, eq(hospitals.id, shifts.hospitalId))
+      .where(eq(shifts.id, shiftId));
+    if (!row) return;
+    if (admin.email === DEMO_EMAIL && !row.hospitalUserId.startsWith("seed-")) {
+      throw new Error("Demo účet nemůže měnit skutečné služby");
+    }
+    const released = await tx
+      .update(shifts)
+      .set({ status: "free" })
+      .where(and(eq(shifts.id, shiftId), inArray(shifts.status, ["reserved", "confirmed"])))
+      .returning({ id: shifts.id });
+    if (released.length) {
+      await tx
+        .update(shiftClaims)
+        .set({ status: "cancelled" })
+        .where(and(eq(shiftClaims.shiftId, shiftId), eq(shiftClaims.status, "active")));
+    }
+  });
   revalidatePath("/admin");
 }
 
