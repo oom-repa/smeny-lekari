@@ -2,11 +2,11 @@ import type { NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import { REF_COOKIE } from "@/lib/feedback";
 
-// Bez přihlášení: úvodní stránka, health, zpětná vazba a webhook Neon Auth, ověřený podpisem (přihlašovací stránky a /api/auth jsou veřejné samy).
+// Bez přihlášení: úvodní stránka, health, zpětná vazba, obnova demo dat (chráněná CRON_SECRET) a webhook Neon Auth, ověřený podpisem (přihlašovací stránky a /api/auth jsou veřejné samy).
 export default async function proxy(request: NextRequest) {
   const response = await auth().middleware({
     loginUrl: "/auth/sign-in",
-    publicRoutes: ["/", "/api/health", "/api/feedback", "/api/neon-auth-webhook"],
+    publicRoutes: ["/", "/api/health", "/api/feedback", "/api/demo-reset", "/api/neon-auth-webhook"],
   })(request);
 
   // Odkaz pro konkrétního člověka (?od=jmeno): zapamatuje se v cookie a přidá se ke zpětné vazbě.

@@ -3,15 +3,24 @@ import { ShiftInfo, StatusBadge } from "@/components/shift-info";
 import { requireAdmin } from "@/lib/access";
 import { allShifts, claimedShifts, pendingDoctors } from "@/lib/queries";
 import { formatCzk, formatDate, formatTime, shiftPay } from "@/lib/shifts";
+import { demoScope, isPublicDemoAdmin } from "@/lib/demo-guard";
 
 export default async function AdminPage() {
-  await requireAdmin();
-  const [doctors, reserved, confirmed, shifts] = await Promise.all([
+  const admin = await requireAdmin();
+  const [allDoctors, allReserved, allConfirmed, everyShift] = await Promise.all([
     pendingDoctors(),
     claimedShifts(["reserved"]),
     claimedShifts(["confirmed"]),
     allShifts(),
   ]);
+  // Veřejný demo provozovatel vidí jen ukázková data (seed + demo účty), ne skutečné lékaře a nemocnice.
+  const scope = isPublicDemoAdmin(admin) ? await demoScope() : null;
+  const inScope = (hospitalId: string, doctorId?: string | null) =>
+    !scope || (scope.hospitalIds.has(hospitalId) && (!doctorId || scope.doctorIds.has(doctorId)));
+  const doctors = allDoctors.filter((d) => !scope || scope.doctorIds.has(d.id));
+  const reserved = allReserved.filter((r) => inScope(r.hospital.id, r.doctor.id));
+  const confirmed = allConfirmed.filter((r) => inScope(r.hospital.id, r.doctor.id));
+  const shifts = everyShift.filter((r) => inScope(r.shift.hospitalId) && (!scope || !r.doctor || scope.doctorNames.has(r.doctor)));
   const today = new Date().toISOString().slice(0, 10);
   const toClose = confirmed.filter((r) => r.shift.date <= today);
 

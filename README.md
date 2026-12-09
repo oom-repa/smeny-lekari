@@ -4,7 +4,21 @@ Marketplace lékařských služeb (PoC): nemocnice vypíše službu, lékař si 
 
 **Stack:** Next.js 16 (App Router) + TypeScript + Tailwind, Neon Postgres + Drizzle (jen query builder), Neon Auth (Managed Better Auth, e-mail + heslo). Hosting Vercel (`fra1`), `Dockerfile` jako záložní cesta.
 
-Vyzkoušení: na přihlašovací stránce stačí jméno `demo` a heslo `demo`; server je přeloží na demo účet `demo@smeny-lekari-demo.cz` (role admin) a jeho heslo bere z env `DEMO_PASSWORD` (`lib/demo-account.ts`).
+Vyzkoušení bez registrace: na přihlašovací stránce tlačítka „Vyzkoušet jako …“, ručně jméno a heslo `demo`:
+
+| Jméno | Role | V appce |
+|---|---|---|
+| `lekar.pepa` | lékař (předem schválený) | MUDr. Pepa Dvořák, interna, 3 ukázkové služby |
+| `nemocnice.velka` | nemocnice | Nemocnice Velká (Interní oddělení, Lesná), 3 volné služby |
+| `provozovatel` | provozovatel (admin) | Provozovatel, vidí jen ukázková data |
+
+Skryté aliasy (na stránce se neukazují): `demo` a `demo3` = provozovatel, `demo1` = lékař, `demo2` = nemocnice. Server jméno přeloží na skrytý technický e-mail demo účtu (`…@smeny-lekari-demo.cz`, uživatel ho nevidí) a heslo z env `DEMO_PASSWORD` (`lib/demo-account.ts`). Role a zobrazovaná jména demo účtů jsou dané v kódu (`DEMO_ACCOUNTS`); technické e-maily se nezměnily, takže existující účty zůstanou a dřívější výchozí jména se při buildu / přihlášení přepíšou na nová.
+
+Demo účty i ukázková data vznikají samy, nic se nespouští ručně:
+- **Build** (`vercel-build`: migrace → `scripts/demo-setup.mjs` → `next build`, jen produkce): nahraje `seed.sql`, pokud v databázi ještě není, a založí demo účty přímo ve schématu `neon_auth` (Neon Auth / Managed Better Auth drží uživatele v téže databázi): `neon_auth."user"` s `"emailVerified" = true` (přihlášení projde i se zapnutým ověřováním e-mailů) a `neon_auth.account` (`providerId = 'credential'`) s hashem hesla ve formátu Better Auth (scrypt, `lib/demo-users.ts`; test ho ověřuje knihovnou Better Auth). K tomu profil s rolí. Idempotentní: existující účty se nezdvojí, heslo se srovná s aktuálním `DEMO_PASSWORD`. Přímý zápis nepotřebuje trusted domains ani webhook registrací.
+- **Pojistka při přihlášení**: když přihlášení demo účtu selže (účet chybí nebo má jiné heslo), server ho stejnou funkcí založí / opraví a přihlásí znovu (`app/api/auth/[...path]`).
+
+Demo přístup je veřejný, proto demo provozovatel vidí a mění jen ukázková data: fiktivní nemocnice a lékaře ze `seed.sql` a záznamy demo účtů (`lib/demo-guard.ts`). Jednou denně (Vercel cron ve `vercel.json` → `/api/demo-reset`, chráněno env `CRON_SECRET`) se ukázková data obnoví: smaže se, co nadělaly demo účty, `seed.sql` se nahraje znovu do výchozího stavu a demo účty dostanou profil a ukázková data znovu (`resetDemoData` v `lib/demo-data.ts`). Skutečné účty a jejich data zůstanou; rezervace fiktivních služeb ze seedu se zruší.
 
 Každý uživatel dostane po přihlášení jednou ukázková data (`lib/demo-data.ts`, značka v tabulce `demo_seeded`): bez profilu roli lékaře (čeká na schválení) a 3 služby ve fiktivních nemocnicích ze seedu, lékař bez služeb tytéž služby, nemocnice bez služeb 3 volné služby.
 
@@ -71,7 +85,7 @@ Po registraci si uživatel na `/profil` zvolí roli nemocnice / lékař. Admina 
 - `app/actions.ts` – všechny zápisy (server actions); oprávnění podle role se kontrolují tady, čtení v `lib/queries.ts` („RLS“ ze zadání vynucená na serveru)
 - `lib/shifts.ts` – čistá logika: číselníky, hodiny přes půlnoc, výdělek, filtr, měsíční součty, CSV (testy v `tests/`)
 - `lib/access.ts` – profil a role přihlášeného uživatele; `lib/auth.ts` – Neon Auth
-- `migrations/NNN_*.sql` + `scripts/migrate.mjs` – migrace (na Vercelu při produkčním buildu); `seed.sql` – fiktivní data (3 nemocnice, 8 lékařů, 15 služeb)
+- `migrations/NNN_*.sql` + `scripts/migrate.mjs` – migrace (na Vercelu při produkčním buildu); `seed.sql` – fiktivní data (3 nemocnice, 8 lékařů, 15 služeb), nahraje je build (`scripts/demo-setup.mjs`); opakované nahrání je vrátí do výchozího stavu
 - „Vzít službu“ je atomické: `UPDATE … WHERE status = 'free'` + unikátní index na aktivní rezervaci
 
 ## Spuštění
@@ -79,15 +93,15 @@ Po registraci si uživatel na `/profil` zvolí roli nemocnice / lékař. Admina 
 ```bash
 cp .env.example .env.local   # hodnoty z Neon konzole
 npm install
-npm run db:migrate && npm run db:seed
+npm run db:migrate && npm run db:demo   # seed + demo účty (s DEMO_PASSWORD)
 npm run dev
 npm test && npm run lint && npm run build
 ```
 
-Docker: `docker build -t smeny-lekari . && docker run -p 3000:3000 --env-file .env.local smeny-lekari` (při startu proběhnou migrace).
+Docker: `docker build -t smeny-lekari . && docker run -p 3000:3000 --env-file .env.local smeny-lekari` (při startu proběhnou migrace a založí se demo data a účty).
 
 ## Nasazení (Vercel)
 
-Projekt napojený na repo, framework **Next.js** (výslovně), region `fra1`, build command `npm run vercel-build`, proměnné z `.env.example` jako *sensitive*. V Neonu přidat produkční adresu do *Auth → trusted domains*. Postup: `PLAYBOOK.md` v `oom-repa/factory`.
+Projekt napojený na repo, framework **Next.js** (výslovně), region `fra1`, build command `npm run vercel-build`, proměnné z `.env.example` jako *sensitive*. Denní obnovu demo dat spouští Vercel cron z `vercel.json`; potřebuje env `CRON_SECRET` (bez něj obnova neproběhne). V Neonu přidat produkční adresu do *Auth → trusted domains*. Postup: `PLAYBOOK.md` v `oom-repa/factory`.
 
-Registrace jen pro e-maily nebo domény z env `ALLOWED_EMAILS` (čárkami, např. `jan@firma.cz,@mildblue.cz`; na Vercelu typ *plain*, prázdné = nikdo se nezaregistruje, přihlášení existujících účtů funguje dál). Skutečnou kontrolu dělá blokující webhook Neon Auth `user.before_create` v `app/api/neon-auth-webhook/route.ts` (URL `https://<adresa appky>/api/neon-auth-webhook` se nastavuje v Neon Auth, *Settings → Better Auth → Webhooks*); kontrola v `app/api/auth` dává jen hezčí hlášku.
+Registrace jen pro e-maily nebo domény z env `ALLOWED_EMAILS` (čárkami, např. `jan@firma.cz,@mildblue.cz`; na Vercelu typ *plain*, prázdné = nikdo se nezaregistruje, přihlášení existujících účtů funguje dál; demo účty se neregistrují, zakládá je server). Skutečnou kontrolu dělá blokující webhook Neon Auth `user.before_create` v `app/api/neon-auth-webhook/route.ts` (URL `https://<adresa appky>/api/neon-auth-webhook` se nastavuje v Neon Auth, *Settings → Better Auth → Webhooks*); kontrola v `app/api/auth` dává jen hezčí hlášku.

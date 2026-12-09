@@ -4,9 +4,9 @@ import { overview } from "@/lib/overview";
 import { doctorWarnings, formatCzk, type SummaryRow } from "@/lib/shifts";
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ mesic?: string }> }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const month = (await searchParams).mesic || currentMonth();
-  const { hospitals, doctors, totals, yearHours, dppMonthlyLimit } = await overview(month);
+  const { hospitals, doctors, totals, yearHours, dppMonthlyLimit } = await overview(month, admin);
 
   return (
     <div>
