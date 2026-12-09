@@ -1,3 +1,4 @@
+import { FeedbackQuestion } from "@/components/feedback";
 import { ShiftInfo, StatusBadge } from "@/components/shift-info";
 import { requireDoctor } from "@/lib/access";
 import { doctorShifts } from "@/lib/queries";
@@ -21,6 +22,7 @@ export default async function MyShiftsPage({ searchParams }: { searchParams: Pro
           Služba je rezervovaná. Po potvrzení provozovatelem uvidíte kontakt na nemocnici.
         </p>
       )}
+      {vzato && <FeedbackQuestion context="after_claim" />}
       <div className="mb-4 grid grid-cols-2 gap-3">
         <div className="card">
           <div className="text-sm text-slate-500">Odslouženo (orientačně)</div>

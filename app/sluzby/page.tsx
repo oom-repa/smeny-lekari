@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { claimShift } from "@/app/actions";
+import { DemandForm } from "@/components/feedback";
 import { ShiftInfo } from "@/components/shift-info";
 import { requireDoctor } from "@/lib/access";
 import { freeShifts } from "@/lib/queries";
-import { REGIONS, SPECIALTIES, matchesFilter } from "@/lib/shifts";
+import { REGIONS, SPECIALTIES, claimBlocker, matchesFilter } from "@/lib/shifts";
 
-type Params = { specialty?: string; region?: string; from?: string; to?: string; minRate?: string; obsazeno?: string };
+type Params = { specialty?: string; region?: string; from?: string; to?: string; minRate?: string; obsazeno?: string; nelze?: string };
 
 /** Volné služby pro lékaře: filtr + „Vzít službu“ jedním klikem (mobil na prvním místě). */
 export default async function FreeShiftsPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -19,7 +20,12 @@ export default async function FreeShiftsPage({ searchParams }: { searchParams: P
       <h1 className="h1">Volné služby</h1>
       {!doctor.approved && (
         <p className="mb-3 rounded bg-amber-50 p-3 text-sm text-amber-800">
-          Váš účet čeká na ověření. Služby brát můžete, kontakty uvidíte po schválení.
+          Váš účet čeká na ověření. Volné služby vidíte, brát je budete moct po schválení.
+        </p>
+      )}
+      {params.nelze && (
+        <p className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">
+          Tuto službu vzít nemůžete: vyžaduje schválený účet, stejnou odbornost a případně atestaci.
         </p>
       )}
       {params.obsazeno && (
@@ -50,7 +56,7 @@ export default async function FreeShiftsPage({ searchParams }: { searchParams: P
         </div>
       </form>
 
-      {rows.length === 0 && <p className="text-slate-500">Žádná volná služba neodpovídá filtru.</p>}
+      {rows.length === 0 && <DemandForm filter={describeFilter(params)} />}
       <ul className="flex flex-col gap-3">
         {rows.map(({ shift, hospital, department, city }) => (
           <li key={shift.id} className="card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -61,12 +67,24 @@ export default async function FreeShiftsPage({ searchParams }: { searchParams: P
               </div>
               <ShiftInfo shift={shift} />
             </div>
-            <form action={claimShift.bind(null, shift.id)}>
-              <button className="btn-primary w-full py-3 text-base sm:w-auto">Vzít službu</button>
-            </form>
+            {claimBlocker(doctor, shift) ? (
+              <span className="rounded bg-slate-100 px-3 py-2 text-center text-sm text-slate-600">
+                {claimBlocker(doctor, shift)}
+              </span>
+            ) : (
+              <form action={claimShift.bind(null, shift.id)}>
+                <button className="btn-primary w-full py-3 text-base sm:w-auto">Vzít službu</button>
+              </form>
+            )}
           </li>
         ))}
       </ul>
     </div>
   );
+}
+
+/** Předvyplnění poptávky z aktuálního filtru (odbornost, kraj, termín, sazba). */
+function describeFilter(p: Params) {
+  const dates = p.from || p.to ? `${p.from ?? "…"} až ${p.to ?? "…"}` : "";
+  return [p.specialty, p.region, dates, p.minRate && `od ${p.minRate} Kč/h`].filter(Boolean).join(", ");
 }

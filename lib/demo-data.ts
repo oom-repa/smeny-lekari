@@ -4,6 +4,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { db, pool } from "./db";
 import { DEMO_EMAILS, demoAccount } from "./demo-account";
 import { ensureDemoProfile } from "./demo-users";
+import { defaultDoctorRate } from "./pricing";
 import { demoSeeded, doctors, hospitals, profiles, shiftClaims, shifts } from "./schema";
 
 // Ukázková data pro nového uživatele, ať po přihlášení nekončí na volbě role a prázdném seznamu:
@@ -20,9 +21,9 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 /** Služby lékaře: rezervovaná, potvrzená a odsloužená. */
 const doctorShifts = () =>
   [
-    { hospitalId: SEED_HOSPITAL_2, specialty: "Interna", date: inDays(11), timeFrom: "18:00", timeTo: "06:00", rate: 600, status: "reserved" },
-    { hospitalId: SEED_HOSPITAL_1, specialty: "Interna", date: inDays(4), timeFrom: "07:00", timeTo: "19:00", rate: 550, status: "confirmed" },
-    { hospitalId: SEED_HOSPITAL_2, specialty: "Interna", date: inDays(-5), timeFrom: "18:00", timeTo: "06:00", rate: 600, status: "done" },
+    { hospitalId: SEED_HOSPITAL_2, specialty: "Interna", date: inDays(11), timeFrom: "18:00", timeTo: "06:00", rate: 600, doctorRate: 500, status: "reserved" },
+    { hospitalId: SEED_HOSPITAL_1, specialty: "Interna", date: inDays(4), timeFrom: "07:00", timeTo: "19:00", rate: 550, doctorRate: 450, status: "confirmed" },
+    { hospitalId: SEED_HOSPITAL_2, specialty: "Interna", date: inDays(-5), timeFrom: "18:00", timeTo: "06:00", rate: 600, doctorRate: 500, status: "done" },
   ] as const;
 
 /** Volné služby nemocnice. */
@@ -81,7 +82,7 @@ export async function ensureDemoData(user: User) {
         if (!hospital) return;
         const [own] = await tx.select().from(shifts).where(eq(shifts.hospitalId, hospital.id)).limit(1);
         if (own) return;
-        await tx.insert(shifts).values(hospitalShifts().map((s) => ({ ...shiftDefaults, ...s, hospitalId: hospital.id, status: "free" as const })));
+        await tx.insert(shifts).values(hospitalShifts().map((s) => ({ ...shiftDefaults, ...s, doctorRate: defaultDoctorRate(s.rate), hospitalId: hospital.id, status: "free" as const })));
       }
     });
   } catch (error) {

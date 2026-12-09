@@ -48,6 +48,14 @@ export const ATTESTATION_LABELS: Record<string, string> = {
 /** Roční limit hodin na lékaře, nad kterým admin vidí varování. */
 export const YEARLY_HOURS_LIMIT = 300;
 
+/** Upozornění k lékaři v měsíčním přehledu: roční hodiny a měsíční limit DPP (pokud je nastavený). */
+export function doctorWarnings(yearHours: number, monthPayout: number, dppMonthlyLimit: number | null) {
+  const warnings: string[] = [];
+  if (yearHours > YEARLY_HOURS_LIMIT) warnings.push(`${yearHours} h za rok (limit ${YEARLY_HOURS_LIMIT} h)`);
+  if (dppMonthlyLimit && monthPayout > dppMonthlyLimit) warnings.push(`nad měsíčním limitem DPP (${formatCzk(dppMonthlyLimit)})`);
+  return warnings;
+}
+
 type ShiftTimes = { timeFrom: string; timeTo: string };
 type ShiftRate = ShiftTimes & { rateType: "hour" | "fixed"; rate: number };
 
@@ -101,25 +109,65 @@ export function matchesFilter(
   return true;
 }
 
-export type DoneShift = ShiftRate & { hospital: string; doctor: string };
-export type SummaryRow = { name: string; shifts: number; hours: number; amount: number };
+/** Odměna lékaře z ceny pro nemocnici po odečtení marže v procentech. */
+export function doctorRateFrom(rate: number, marginPercent: number) {
+  return Math.round((rate * (100 - marginPercent)) / 100);
+}
+
+/** Pohled lékaře: sazba služby je jeho odměna, cena pro nemocnici se nepředává. */
+export function forDoctor<T extends { rate: number; doctorRate: number }>(shift: T): Omit<T, "doctorRate"> {
+  const { doctorRate, ...rest } = shift;
+  return { ...rest, rate: doctorRate };
+}
+
+/** Pohled nemocnice: sazba služby je cena pro nemocnici, odměna lékaře se nepředává. */
+export function forHospital<T extends { doctorRate: number }>(shift: T): Omit<T, "doctorRate"> {
+  const { doctorRate: _omit, ...rest } = shift; // eslint-disable-line @typescript-eslint/no-unused-vars
+  return rest;
+}
+
+type DoctorQualification = { approved: boolean; specialty: string; attested: boolean };
+type ShiftRequirement = { specialty: string; attestationReq: string };
+
+/**
+ * Proč lékař službu vzít nemůže (text pro UI), nebo null, když může.
+ * Vyžaduje schválený účet, stejnou odbornost a atestaci, pokud ji služba chce
+ * („pod dohledem“ a „obojí“ zvládne atestovaný i neatestovaný).
+ */
+export function claimBlocker(doctor: DoctorQualification, shift: ShiftRequirement): string | null {
+  if (!doctor.approved) return "čeká na schválení";
+  if (doctor.specialty !== shift.specialty) return "jiná odbornost";
+  if (shift.attestationReq === "attested" && !doctor.attested) return "vyžaduje atestaci";
+  return null;
+}
+
+export type DoneShift = ShiftRate & { doctorRate: number; hospital: string; doctor: string };
+/** amount = fakturace (nemocnice) nebo výplata (lékař); margin = fakturace minus výplaty za tytéž služby. */
+export type SummaryRow = { name: string; shifts: number; hours: number; amount: number; margin: number };
 
 function sumBy(rows: DoneShift[], key: "hospital" | "doctor"): SummaryRow[] {
   const map = new Map<string, SummaryRow>();
   for (const row of rows) {
     const name = row[key];
-    const item = map.get(name) ?? { name, shifts: 0, hours: 0, amount: 0 };
+    const item = map.get(name) ?? { name, shifts: 0, hours: 0, amount: 0, margin: 0 };
+    const price = shiftPay(row);
+    const payout = shiftPay({ ...row, rate: row.doctorRate });
     item.shifts += 1;
     item.hours += shiftHours(row);
-    item.amount += shiftPay(row);
+    item.amount += key === "hospital" ? price : payout;
+    item.margin += price - payout;
     map.set(name, item);
   }
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "cs"));
 }
 
-/** Měsíční přehled z odsloužených služeb: fakturace per nemocnice a výplaty per lékař. */
+/** Měsíční přehled z odsloužených služeb: fakturace per nemocnice, výplaty per lékař a celková marže. */
 export function monthlySummary(rows: DoneShift[]) {
-  return { hospitals: sumBy(rows, "hospital"), doctors: sumBy(rows, "doctor") };
+  const hospitals = sumBy(rows, "hospital");
+  const doctors = sumBy(rows, "doctor");
+  const sum = (list: SummaryRow[], key: "amount" | "margin") => list.reduce((s, r) => s + r[key], 0);
+  const totals = { billing: sum(hospitals, "amount"), payouts: sum(doctors, "amount"), margin: sum(hospitals, "margin") };
+  return { hospitals, doctors, totals };
 }
 
 /** CSV pro Excel (středník, BOM). */
