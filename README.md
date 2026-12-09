@@ -57,8 +57,8 @@ Poptávka: nemocnice. Nabídka: mladí lékaři bez kmenové nemocnice a atestov
 ## Role a stránky
 
 - **Nemocnice** (`/nemocnice`, `/nemocnice/nova`): profil, vypisování služeb (i přes půlnoc, např. 18:00–06:00), stav služeb, lékař se zobrazí až po potvrzení.
-- **Lékař** (`/sluzby`, `/moje`): volné služby s filtrem (odbornost, kraj, datum, min. Kč/h), „Vzít službu“, moje služby s orientačním výdělkem. Kontakt na nemocnici až po schválení účtu a potvrzení rezervace.
-- **Admin** (`/admin`, `/admin/prehled`): schvalování lékařů, potvrzení rezervací, odslouženo / neproběhlo, měsíční přehled per nemocnice a per lékař (varování nad 300 h/rok), export CSV.
+- **Lékař** (`/sluzby`, `/moje`): volné služby s filtrem (odbornost, kraj, datum, min. Kč/h), „Vzít službu“ (jen schválený lékař se shodnou odborností a atestací; jinak místo tlačítka důvod, např. „čeká na schválení“), moje služby s orientačním výdělkem. Kontakt na nemocnici až po schválení účtu a potvrzení rezervace.
+- **Admin** (`/admin`, `/admin/prehled`): schvalování lékařů, potvrzení rezervací nebo „vrátit mezi volné“ (zruší rezervaci), odslouženo / neproběhlo, měsíční přehled per nemocnice a per lékař (varování nad 300 h/rok), export CSV.
 
 - **Zpětná vazba** (všude): tlačítko vpravo dole i pro nepřihlášené (Chyba / Nápad / Dojem, diktování, nepovinné „Kdo jste“); samo přiloží stránku, verzi (commit), účet a roli, prohlížeč, okno a poslední chybu z konzole. Otázka po vzetí služby (lékař) a po vypsání služby (nemocnice), nejvýš jednou za návštěvu. Prázdný výpis volných služeb nabídne poptávku „Jakou službu hledáte?“. Odkaz `?od=jmeno` se uloží do cookie a přidá ke všemu, co člověk pošle. Ukládá se do tabulky `feedback` a s env `FEEDBACK_GITHUB_TOKEN` i jako issue v soukromém repu `oom-repa/zpetna-vazba` (env `FEEDBACK_GITHUB_REPO`) se štítkem `smeny-lekari`. Admin vidí vše včetně role na `/admin/zpetna-vazba`.
 
