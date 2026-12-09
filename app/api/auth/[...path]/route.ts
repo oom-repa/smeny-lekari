@@ -1,6 +1,8 @@
 import { isEmailAllowed } from "@/lib/allowed-emails";
 import { demoAccount, resolveDemoLogin } from "@/lib/demo-account";
+import { ensureDemoUsers } from "@/lib/demo-users";
 import { auth } from "@/lib/auth";
+import { pool } from "@/lib/db";
 
 type Context = { params: Promise<{ path: string[] }> };
 
@@ -20,14 +22,23 @@ export async function POST(request: Request, context: Context) {
   const demo = await demoLogin(request);
   if (!demo) return auth().handler().POST(request, context);
 
-  const response = await auth().handler().POST(demo.signIn, context);
+  const response = await auth().handler().POST(demo.signIn(), context);
   if (response.ok) return response;
-  // Demo účet ještě neexistuje: založí se (e-maily demo účtů smí vždy, lib/allowed-emails.ts) a rovnou přihlásí.
-  const signUpPath = path.slice(0, -2).concat("sign-up", "email");
-  return auth().handler().POST(demo.signUp, { params: Promise.resolve({ path: signUpPath }) });
+  // Pojistka: demo účet chybí nebo má jiné heslo (účty jinak zakládá build) → založit / opravit a znovu přihlásit.
+  const account = demoAccount(demo.email);
+  const client = await pool().connect();
+  try {
+    if (account) await ensureDemoUsers(client, process.env.DEMO_PASSWORD ?? "", [account]);
+  } catch (error) {
+    console.error("Demo účet se nepodařilo založit", error);
+    return response;
+  } finally {
+    client.release();
+  }
+  return auth().handler().POST(demo.signIn(), context);
 }
 
-// Přihlášení `demo-nemocnice` / `demo-lekar` / `demo` s heslem `demo` přeloží na demo účet;
+// Přihlášení `demo1`–`demo3` (nebo `demo`) s heslem `demo` přeloží na demo účet;
 // jeho heslo je jen v env DEMO_PASSWORD. Pro ostatní přihlášení vrací null.
 async function demoLogin(request: Request) {
   const url = new URL(request.url);
@@ -36,14 +47,11 @@ async function demoLogin(request: Request) {
   if (!body) return null;
   const login = resolveDemoLogin(String(body.email ?? ""), String(body.password ?? ""), process.env.DEMO_PASSWORD);
   if (login.email === body.email) return null;
-  const post = (pathname: string, extra: Record<string, unknown> = {}) =>
-    new Request(new URL(pathname, url), {
-      method: "POST",
-      headers: request.headers,
-      body: JSON.stringify({ ...body, ...login, ...extra }),
-    });
+  const headers = new Headers(request.headers);
+  headers.delete("content-length"); // tělo má jinou délku
   return {
-    signIn: post(url.pathname),
-    signUp: post(url.pathname.replace(/sign-in\/email$/, "sign-up/email"), { name: demoAccount(login.email)?.name ?? "Demo" }),
+    email: login.email,
+    signIn: () =>
+      new Request(url, { method: "POST", headers, body: JSON.stringify({ ...body, ...login }) }),
   };
 }

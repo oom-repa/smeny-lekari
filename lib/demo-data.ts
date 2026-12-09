@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { eq, inArray, sql } from "drizzle-orm";
-import { db } from "./db";
+import { db, pool } from "./db";
 import { DEMO_EMAILS, demoAccount } from "./demo-account";
+import { ensureDemoProfile } from "./demo-users";
 import { demoSeeded, doctors, hospitals, profiles, shiftClaims, shifts } from "./schema";
 
 // Ukázková data pro nového uživatele, ať po přihlášení nekončí na volbě role a prázdném seznamu:
@@ -89,44 +90,23 @@ export async function ensureDemoData(user: User) {
 }
 
 /**
- * Demo účty (lib/demo-account.ts) mají roli danou předem: provozovatel, nemocnice, nebo
- * předem schválený lékař. Profil se založí při prvním přihlášení a po denní obnově.
+ * Demo účty (lib/demo-account.ts) mají roli danou v kódu: lékař (předem schválený), nemocnice,
+ * provozovatel. Profil zakládá už build (lib/demo-users.ts); tady je pojistka po denní obnově.
  */
 async function ensureDemoAccount(user: User) {
   const account = demoAccount(user.email);
   if (!account) return;
-  await db().transaction(async (tx) => {
-    const [profile] = await tx.select().from(profiles).where(eq(profiles.userId, user.id));
-    if (profile) return;
-    await tx.insert(profiles).values({ userId: user.id, role: account.role, email: account.email }).onConflictDoNothing();
-    if (account.role === "hospital") {
-      await tx.insert(hospitals).values({
-        userId: user.id,
-        name: "Demo nemocnice Lesná",
-        department: "Interní oddělení",
-        contactName: "MUDr. Demo Primář",
-        phone: "+420 600 000 000",
-        email: account.email,
-        city: "Lesná",
-        region: "Vysočina",
-      });
-    }
-    if (account.role === "doctor") {
-      await tx.insert(doctors).values({
-        userId: user.id,
-        name: account.name,
-        specialty: "Interna",
-        attested: true,
-        attestedYear: 2014,
-        phone: "+420 700 000 000",
-        email: account.email,
-        city: "Praha",
-        note: "Ukázkový lékař, předem schválený.",
-        termsAccepted: true,
-        approved: true,
-      });
-    }
-  });
+  const client = await pool().connect();
+  try {
+    await client.query("BEGIN");
+    await ensureDemoProfile(client, user.id, account);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 /**
