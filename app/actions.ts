@@ -78,7 +78,7 @@ export async function createShift(form: FormData) {
       note: text(form, "note"),
       status: "free",
     });
-  redirect("/nemocnice");
+  redirect("/nemocnice?vypsano=1");
 }
 
 export async function cancelShift(shiftId: string) {

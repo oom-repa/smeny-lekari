@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { claimShift } from "@/app/actions";
+import { DemandForm } from "@/components/feedback";
 import { ShiftInfo } from "@/components/shift-info";
 import { requireDoctor } from "@/lib/access";
 import { freeShifts } from "@/lib/queries";
@@ -50,7 +51,7 @@ export default async function FreeShiftsPage({ searchParams }: { searchParams: P
         </div>
       </form>
 
-      {rows.length === 0 && <p className="text-slate-500">Žádná volná služba neodpovídá filtru.</p>}
+      {rows.length === 0 && <DemandForm filter={describeFilter(params)} />}
       <ul className="flex flex-col gap-3">
         {rows.map(({ shift, hospital, department, city }) => (
           <li key={shift.id} className="card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -69,4 +70,10 @@ export default async function FreeShiftsPage({ searchParams }: { searchParams: P
       </ul>
     </div>
   );
+}
+
+/** Předvyplnění poptávky z aktuálního filtru (odbornost, kraj, termín, sazba). */
+function describeFilter(p: Params) {
+  const dates = p.from || p.to ? `${p.from ?? "…"} až ${p.to ?? "…"}` : "";
+  return [p.specialty, p.region, dates, p.minRate && `od ${p.minRate} Kč/h`].filter(Boolean).join(", ");
 }

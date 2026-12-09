@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { currentAccount } from "@/lib/access";
+import { FeedbackButton } from "@/components/feedback";
 import { SignOutButton } from "@/components/sign-out-button";
 import "./globals.css";
 
@@ -19,6 +20,7 @@ const NAV = {
   admin: [
     ["/admin", "Ke schválení"],
     ["/admin/prehled", "Měsíční přehled"],
+    ["/admin/zpetna-vazba", "Zpětná vazba"],
   ],
 };
 
@@ -52,7 +54,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </span>
           </div>
         </header>
-        <main className="mx-auto max-w-4xl px-4 py-6">{children}</main>
+        <main className="mx-auto max-w-4xl px-4 pt-6 pb-20">{children}</main>
+        <FeedbackButton />
       </body>
     </html>
   );

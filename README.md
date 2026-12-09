@@ -60,6 +60,8 @@ Poptávka: nemocnice. Nabídka: mladí lékaři bez kmenové nemocnice a atestov
 - **Lékař** (`/sluzby`, `/moje`): volné služby s filtrem (odbornost, kraj, datum, min. Kč/h), „Vzít službu“, moje služby s orientačním výdělkem. Kontakt na nemocnici až po schválení účtu a potvrzení rezervace.
 - **Admin** (`/admin`, `/admin/prehled`): schvalování lékařů, potvrzení rezervací, odslouženo / neproběhlo, měsíční přehled per nemocnice a per lékař (varování nad 300 h/rok), export CSV.
 
+- **Zpětná vazba** (všude): tlačítko vpravo dole i pro nepřihlášené (Chyba / Nápad / Dojem, diktování, nepovinné „Kdo jste“); samo přiloží stránku, verzi (commit), účet a roli, prohlížeč, okno a poslední chybu z konzole. Otázka po vzetí služby (lékař) a po vypsání služby (nemocnice), nejvýš jednou za návštěvu. Prázdný výpis volných služeb nabídne poptávku „Jakou službu hledáte?“. Odkaz `?od=jmeno` se uloží do cookie a přidá ke všemu, co člověk pošle. Ukládá se do tabulky `feedback` a s env `FEEDBACK_GITHUB_TOKEN` i jako issue v soukromém repu `oom-repa/zpetna-vazba` (env `FEEDBACK_GITHUB_REPO`) se štítkem `smeny-lekari`. Admin vidí vše včetně role na `/admin/zpetna-vazba`.
+
 Po registraci si uživatel na `/profil` zvolí roli nemocnice / lékař. Admina nastaví `npm run db:make-admin -- <email>` (uživatel se nejdřív zaregistruje).
 
 ## Struktura

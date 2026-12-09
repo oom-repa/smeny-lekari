@@ -1,12 +1,24 @@
 import type { NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
+import { REF_COOKIE } from "@/lib/feedback";
 
-// Bez přihlášení: úvodní stránka, health a webhook Neon Auth, ověřený podpisem (přihlašovací stránky a /api/auth jsou veřejné samy).
-export default function proxy(request: NextRequest) {
-  return auth().middleware({
+// Bez přihlášení: úvodní stránka, health, zpětná vazba a webhook Neon Auth, ověřený podpisem (přihlašovací stránky a /api/auth jsou veřejné samy).
+export default async function proxy(request: NextRequest) {
+  const response = await auth().middleware({
     loginUrl: "/auth/sign-in",
-    publicRoutes: ["/", "/api/health", "/api/neon-auth-webhook"],
+    publicRoutes: ["/", "/api/health", "/api/feedback", "/api/neon-auth-webhook"],
   })(request);
+
+  // Odkaz pro konkrétního člověka (?od=jmeno): zapamatuje se v cookie a přidá se ke zpětné vazbě.
+  const ref = request.nextUrl.searchParams.get(REF_COOKIE)?.trim();
+  if (ref && response) {
+    response.cookies.set(REF_COOKIE, encodeURIComponent(ref.slice(0, 80)), {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 180,
+      sameSite: "lax",
+    });
+  }
+  return response;
 }
 
 export const config = {
