@@ -20,9 +20,46 @@ Demo účty i ukázková data vznikají samy, nic se nespouští ručně:
 
 Demo přístup je veřejný, proto demo provozovatel vidí a mění jen ukázková data: fiktivní nemocnice a lékaře ze `seed.sql` a záznamy demo účtů (`lib/demo-guard.ts`). Jednou denně (Vercel cron ve `vercel.json` → `/api/demo-reset`, chráněno env `CRON_SECRET`) se ukázková data obnoví: smaže se, co nadělaly demo účty, `seed.sql` se nahraje znovu do výchozího stavu a demo účty dostanou profil a ukázková data znovu (`resetDemoData` v `lib/demo-data.ts`). Skutečné účty a jejich data zůstanou; rezervace fiktivních služeb ze seedu se zruší.
 
-**Přegenerovat demo data:** provozovatel (i demo `provozovatel`) má na `/admin` tlačítko „Přegenerovat demo data“. Po potvrzení udělá totéž co denní obnova, kdykoli a opakovaně: smaže ukázková data a zbytky z ukázek a testování, nahraje výchozí sadu ze `seed.sql` a demo účtům pro všechny role (s env `DEMO_PASSWORD` je i založí, kdyby chyběly) vrátí profil a ukázková data. Všechny termíny jsou relativní k dnešku (`current_date ± n` v seedu, `inDays` v `lib/demo-data.ts`), takže ukázka nevypadá zastarale. Výchozí sada neobsahuje testovací zbytky („test“, „E2E“, „demo“ v datech), hlídá to `tests/seed.test.ts`. Automatické testy (`npm test`) jsou čisté funkce bez databáze, do demo dat nic nezapisují.
+**Přegenerovat demo data:** provozovatel (i demo `provozovatel`) má na `/admin` a na stránce „O tomto demu“ (`/o-demu`) tlačítko „Přegenerovat demo data“. Po potvrzení udělá totéž co denní obnova, kdykoli a opakovaně: smaže ukázková data a zbytky z ukázek a testování, nahraje výchozí sadu ze `seed.sql` a demo účtům pro všechny role (s env `DEMO_PASSWORD` je i založí, kdyby chyběly) vrátí profil a ukázková data. Všechny termíny jsou relativní k dnešku (`current_date ± n` v seedu, `inDays` v `lib/demo-data.ts`), takže ukázka nevypadá zastarale. Výchozí sada neobsahuje testovací zbytky („test“, „E2E“, „demo“ v datech), hlídá to `tests/seed.test.ts`. Automatické testy (`npm test`) jsou čisté funkce bez databáze, do demo dat nic nezapisují.
 
 Každý uživatel dostane po přihlášení jednou ukázková data (`lib/demo-data.ts`, značka v tabulce `demo_seeded`): bez profilu roli lékaře (čeká na schválení) a 3 služby ve fiktivních nemocnicích ze seedu, lékař bez služeb tytéž služby, nemocnice bez služeb 3 volné služby.
+
+## Demo
+
+Totéž je v appce na stránce **„O tomto demu“** (`/o-demu`, odkaz v hlavičce, na úvodní a přihlašovací stránce, přístupná i bez přihlášení).
+
+Služby lékařů propojují nemocnice, které nemají kým obsadit služby, s lékaři, kteří chtějí sloužit jen občas. Nemocnice službu vypíše, lékař si ji jedním klikem vezme a provozovatel rezervaci potvrdí. Na konci měsíce má provozovatel podklady k fakturaci a výplatám. Všechna data v demu jsou vymyšlená: nemocnice, lékaři, kontakty i služby.
+
+**Role:** nemocnice (vypisuje služby a sleduje jejich stav; demo „Nemocnice Velká“), lékař (hledá a bere služby, vidí své služby a výdělek; demo „Lékař Pepa“, už schválený), provozovatel (schvaluje lékaře, potvrzuje rezervace, uzavírá služby po termínu, měsíční přehled; demo „Provozovatel“).
+
+**Co opravdu funguje**
+- Přihlášení do tří rolí bez registrace (tlačítka „Vyzkoušet jako …“ na přihlašovací stránce).
+- Nemocnice vypíše službu: odbornost, atestace, 1. nebo 2. lékař, datum, čas i přes půlnoc (např. 18:00–06:00), hodinová nebo pevná sazba, poznámka. Vidí stav svých služeb.
+- Lékař hledá volné služby s filtrem (odbornost, kraj, datum, minimální sazba) a jedním klikem si službu vezme. Vzetí je atomické: tutéž službu si nemohou vzít dva lékaři naráz.
+- Appka hlídá, kdo smí službu vzít: jen schválený lékař se shodnou odborností a požadovanou atestací, jinak ukáže důvod.
+- Provozovatel schvaluje lékaře, potvrzuje rezervace nebo je vrací mezi volné, po termínu označí odslouženo nebo neproběhlo a může upravit odměnu lékaře.
+- Kontakty se oběma stranám ukážou až po potvrzení provozovatelem.
+- Lékař vidí své služby a orientační výdělek.
+- Měsíční přehled: podklady k fakturaci podle nemocnic a k výplatám podle lékařů, upozornění nad 300 hodin za rok, export do CSV.
+- Zpětná vazba tlačítkem vpravo dole (chyba, nápad, dojem) odkudkoli, i bez přihlášení.
+
+**Co je simulované nebo zatím chybí**
+- Ověření lékaře (diplom, atestace, praxe) probíhá ručně mimo appku, v appce je jen tlačítko „Schválit“.
+- Smlouvy, výplaty lékařům a fakturace nemocnicím běží mimo appku; appka dává jen podklady a export.
+- Appka nikomu neposílá e-maily ani SMS: o nové službě nebo potvrzení se strany dozví, až appku otevřou.
+- Nejsou kalendáře, automatické párování lékařů se službami, chat ani hodnocení.
+- Registrace je otevřená jen pro pozvané e-maily; na ukázku stačí demo účty.
+- Demo provozovatel vidí a mění jen ukázková data, ne skutečné účty.
+- Ukázková data se každou noc sama vrátí do výchozího stavu; provozovatel to může udělat kdykoli tlačítkem „Přegenerovat demo data“.
+
+**Ukázka za pět minut**
+1. Na přihlašovací stránce klikněte na „Vyzkoušet jako Nemocnice Velká“ a v „Vypsat službu“ vypište noční službu Interna 18:00–06:00. Objeví se v „Moje služby“ jako volná.
+2. Odhlaste se a přihlaste jako „Lékař Pepa“. Ve „Volné služby“ vyfiltrujte Interna a u nové služby klikněte „Vzít službu“. Služba je rezervovaná, kontakt na nemocnici zatím skrytý.
+3. Odhlaste se a přihlaste jako „Provozovatel“. V „Ke schválení“ potvrďte Pepovu rezervaci; můžete i schválit čekajícího lékaře.
+4. Znovu jako Lékař Pepa: v „Moje služby“ je u potvrzené služby kontakt na nemocnici. Nemocnice naopak vidí lékaře.
+5. Jako Provozovatel otevřete „Měsíční přehled“: fakturace podle nemocnic, výplaty podle lékařů a export CSV. Na konci můžete demo vrátit tlačítkem „Přegenerovat demo data“.
+
+Text stránky je v `app/o-demu/page.tsx`; při změně funkcí upravit oba texty.
 
 ## Kontext
 
