@@ -11,12 +11,12 @@ ON CONFLICT (id) DO UPDATE SET user_id = EXCLUDED.user_id, name = EXCLUDED.name,
   contact_name = EXCLUDED.contact_name, phone = EXCLUDED.phone, email = EXCLUDED.email, city = EXCLUDED.city, region = EXCLUDED.region;
 
 INSERT INTO doctors (id, user_id, name, specialty, attested, attested_year, phone, email, city, note, terms_accepted, approved) VALUES
-  ('20000000-0000-4000-8000-000000000001', 'seed-d1', 'MUDr. Anna Testová', 'Chirurgie', true, 2015, '+420 700 200 001', 'anna@lekar.example', 'Praha', '', true, true),
+  ('20000000-0000-4000-8000-000000000001', 'seed-d1', 'MUDr. Anna Horská', 'Chirurgie', true, 2015, '+420 700 200 001', 'anna@lekar.example', 'Praha', '', true, true),
   ('20000000-0000-4000-8000-000000000002', 'seed-d2', 'MUDr. Bohumil Pokusný', 'Interna', true, 2010, '+420 700 200 002', 'bohumil@lekar.example', 'Plzeň', 'Jen víkendy', true, true),
   ('20000000-0000-4000-8000-000000000003', 'seed-d3', 'MUDr. Cyril Smyšlený', 'ARO', true, 2018, '+420 700 200 003', 'cyril@lekar.example', 'Brno', '', true, true),
   ('20000000-0000-4000-8000-000000000004', 'seed-d4', 'MUDr. Dana Příkladná', 'Pediatrie', false, NULL, '+420 700 200 004', 'dana@lekar.example', 'České Budějovice', '', true, true),
   ('20000000-0000-4000-8000-000000000005', 'seed-d5', 'MUDr. Emil Vymyšlený', 'Chirurgie', false, NULL, '+420 700 200 005', 'emil@lekar.example', 'Jihlava', '', true, false),
-  ('20000000-0000-4000-8000-000000000006', 'seed-d6', 'MUDr. Františka Demo', 'Gynekologie a porodnictví', true, 2012, '+420 700 200 006', 'frantiska@lekar.example', 'Praha', '', true, true),
+  ('20000000-0000-4000-8000-000000000006', 'seed-d6', 'MUDr. Františka Lipová', 'Gynekologie a porodnictví', true, 2012, '+420 700 200 006', 'frantiska@lekar.example', 'Praha', '', true, true),
   ('20000000-0000-4000-8000-000000000007', 'seed-d7', 'MUDr. Gustav Neskutečný', 'Interna', true, 2008, '+420 700 200 007', 'gustav@lekar.example', 'Klatovy', '', true, false),
   ('20000000-0000-4000-8000-000000000008', 'seed-d8', 'MUDr. Hana Nápadná', 'LSPP', true, 2016, '+420 700 200 008', 'hana@lekar.example', 'Tábor', '', true, true)
 ON CONFLICT (id) DO UPDATE SET user_id = EXCLUDED.user_id, name = EXCLUDED.name, specialty = EXCLUDED.specialty, attested = EXCLUDED.attested,

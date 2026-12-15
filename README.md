@@ -20,6 +20,8 @@ Demo účty i ukázková data vznikají samy, nic se nespouští ručně:
 
 Demo přístup je veřejný, proto demo provozovatel vidí a mění jen ukázková data: fiktivní nemocnice a lékaře ze `seed.sql` a záznamy demo účtů (`lib/demo-guard.ts`). Jednou denně (Vercel cron ve `vercel.json` → `/api/demo-reset`, chráněno env `CRON_SECRET`) se ukázková data obnoví: smaže se, co nadělaly demo účty, `seed.sql` se nahraje znovu do výchozího stavu a demo účty dostanou profil a ukázková data znovu (`resetDemoData` v `lib/demo-data.ts`). Skutečné účty a jejich data zůstanou; rezervace fiktivních služeb ze seedu se zruší.
 
+**Přegenerovat demo data:** provozovatel (i demo `provozovatel`) má na `/admin` tlačítko „Přegenerovat demo data“. Po potvrzení udělá totéž co denní obnova, kdykoli a opakovaně: smaže ukázková data a zbytky z ukázek a testování, nahraje výchozí sadu ze `seed.sql` a demo účtům pro všechny role (s env `DEMO_PASSWORD` je i založí, kdyby chyběly) vrátí profil a ukázková data. Všechny termíny jsou relativní k dnešku (`current_date ± n` v seedu, `inDays` v `lib/demo-data.ts`), takže ukázka nevypadá zastarale. Výchozí sada neobsahuje testovací zbytky („test“, „E2E“, „demo“ v datech), hlídá to `tests/seed.test.ts`. Automatické testy (`npm test`) jsou čisté funkce bez databáze, do demo dat nic nezapisují.
+
 Každý uživatel dostane po přihlášení jednou ukázková data (`lib/demo-data.ts`, značka v tabulce `demo_seeded`): bez profilu roli lékaře (čeká na schválení) a 3 služby ve fiktivních nemocnicích ze seedu, lékař bez služeb tytéž služby, nemocnice bez služeb 3 volné služby.
 
 ## Kontext

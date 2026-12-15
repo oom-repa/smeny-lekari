@@ -3,7 +3,7 @@ import path from "node:path";
 import { eq, inArray, sql } from "drizzle-orm";
 import { db, pool } from "./db";
 import { DEMO_EMAILS, demoAccount } from "./demo-account";
-import { ensureDemoProfile } from "./demo-users";
+import { ensureDemoProfile, ensureDemoUsers } from "./demo-users";
 import { defaultDoctorRate } from "./pricing";
 import { demoSeeded, doctors, hospitals, profiles, shiftClaims, shifts } from "./schema";
 
@@ -111,7 +111,7 @@ async function ensureDemoAccount(user: User) {
 }
 
 /**
- * Denní obnova ukázkových dat (app/api/demo-reset, Vercel cron): smaže, co nadělaly demo účty,
+ * Obnova ukázkových dat (denně Vercel cron přes app/api/demo-reset, kdykoli tlačítko „Přegenerovat demo data“): smaže, co nadělaly demo účty,
  * vrátí fiktivní data ze seed.sql do výchozího stavu a demo účtům založí profil a ukázková data znovu.
  * Skutečné účty a jejich data zůstanou; služby skutečných nemocnic, které si vzal demo lékař, se uvolní.
  */
@@ -154,6 +154,30 @@ export async function resetDemoData() {
     await tx.execute(sql.raw(seedSql));
   });
 
-  for (const user of demoUsers) await ensureDemoData(user);
-  return { demoAccounts: demoUsers.length };
+  const accounts = await recreateDemoAccounts(demoUsers);
+  for (const user of accounts) await ensureDemoData(user);
+  return { demoAccounts: accounts.length };
+}
+
+/**
+ * Demo účty pro všechny role po obnově: s env DEMO_PASSWORD je založí / opraví v Neon Auth
+ * (i ty, které dosud chyběly), jinak obnoví jen ty, které už měly profil.
+ */
+async function recreateDemoAccounts(existing: User[]): Promise<User[]> {
+  const password = process.env.DEMO_PASSWORD;
+  if (!password) return existing;
+  const client = await pool().connect();
+  try {
+    await ensureDemoUsers(client, password);
+    const { rows } = await client.query(
+      `SELECT id::text AS id, lower(email) AS email, name FROM neon_auth."user" WHERE lower(email) = ANY($1)`,
+      [DEMO_EMAILS],
+    );
+    return rows as User[];
+  } catch (error) {
+    console.error("Demo účty se nepodařilo obnovit", error);
+    return existing;
+  } finally {
+    client.release();
+  }
 }

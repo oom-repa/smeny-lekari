@@ -8,6 +8,7 @@ import { getProfile, requireAdmin, requireDoctor, requireHospital } from "@/lib/
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { DEMO_EMAIL } from "@/lib/demo-account";
+import { resetDemoData } from "@/lib/demo-data";
 import { defaultDoctorRate } from "@/lib/pricing";
 import { claimBlocker } from "@/lib/shifts";
 import { doctors, hospitals, profiles, shiftClaims, shifts } from "@/lib/schema";
@@ -220,4 +221,15 @@ export async function setDoctorRate(shiftId: string, form: FormData) {
     .set({ doctorRate: Math.round(doctorRate) })
     .where(and(eq(shifts.id, shiftId), demoOnly));
   revalidatePath("/admin");
+}
+
+/**
+ * „Přegenerovat demo data“: smaže ukázková data (seed + vše, co nadělaly demo účty) a nahraje
+ * výchozí sadu znovu včetně demo účtů pro všechny role, s daty relativně k dnešku (resetDemoData).
+ * Skutečné účty a jejich data zůstanou. Smí jen provozovatel (i veřejný demo provozovatel).
+ */
+export async function regenerateDemoData() {
+  await requireAdmin();
+  await resetDemoData();
+  revalidatePath("/", "layout");
 }

@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/access";
 import { allShifts, claimedShifts, pendingDoctors } from "@/lib/queries";
 import { formatCzk, formatDate, formatTime, shiftPay } from "@/lib/shifts";
 import { demoScope, isPublicDemoAdmin } from "@/lib/demo-guard";
+import { RegenerateDemoButton } from "@/components/regenerate-demo-button";
 
 export default async function AdminPage() {
   const admin = await requireAdmin();
@@ -27,6 +28,14 @@ export default async function AdminPage() {
   return (
     <div>
       <h1 className="h1">Provozovatel</h1>
+
+      <div className="card flex flex-col gap-2">
+        <p className="text-sm text-slate-600">
+          Ukázková data po testování a ukázkách vrátíte do výchozího stavu: smažou se a nahraje se výchozí sada včetně
+          demo účtů pro všechny role, s termíny podle dnešního dne. Skutečné účty a jejich data zůstanou.
+        </p>
+        <RegenerateDemoButton />
+      </div>
 
       <h2 className="h2">Lékaři ke schválení ({doctors.length})</h2>
       {doctors.length === 0 && <p className="text-slate-500">Nikdo nečeká.</p>}
