@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { eq } from "drizzle-orm";
 import { currentAccount } from "@/lib/access";
 import { db } from "@/lib/db";
@@ -13,6 +13,7 @@ import {
   parseClientInput,
   type FeedbackInput,
 } from "@/lib/feedback";
+import { GITHUB_TIMEOUT_MS, takeFeedbackSlot } from "@/lib/feedback-limit";
 
 /**
  * Uloží zpětnou vazbu do DB appky a (s env FEEDBACK_GITHUB_TOKEN) založí issue v soukromém
@@ -24,6 +25,9 @@ export async function submitFeedback(raw: Record<string, unknown>) {
   if (isEmpty(input)) return { ok: false as const };
 
   const account = await currentAccount();
+  const limited = await takeFeedbackSlot(db(), await headers(), account?.user.id);
+  if (limited) return { ok: false as const, limited };
+
   const ref = (await cookies()).get(REF_COOKIE)?.value ?? "";
   const full: FeedbackInput = {
     ...input,
@@ -52,6 +56,7 @@ async function createIssue(f: FeedbackInput) {
   const repo = process.env.FEEDBACK_GITHUB_REPO || DEFAULT_FEEDBACK_REPO;
   const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
     method: "POST",
+    signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: "application/vnd.github+json",
