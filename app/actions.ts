@@ -7,7 +7,6 @@ import { redirect } from "next/navigation";
 import { getProfile, requireAdmin, requireDoctor, requireHospital } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { DEMO_EMAIL } from "@/lib/demo-account";
 import { resetDemoData } from "@/lib/demo-data";
 import { defaultDoctorRate } from "@/lib/pricing";
 import { claimBlocker } from "@/lib/shifts";
@@ -169,17 +168,8 @@ export async function confirmShift(shiftId: string) {
  * Veřejný demo účet (admin) smí uvolňovat jen služby ukázkových nemocnic ze seedu.
  */
 export async function releaseShift(shiftId: string) {
-  const admin = await requireAdmin();
+  await assertDemoShift(await requireAdmin(), shiftId);
   await db().transaction(async (tx) => {
-    const [row] = await tx
-      .select({ hospitalUserId: hospitals.userId })
-      .from(shifts)
-      .innerJoin(hospitals, eq(hospitals.id, shifts.hospitalId))
-      .where(eq(shifts.id, shiftId));
-    if (!row) return;
-    if (admin.email === DEMO_EMAIL && !row.hospitalUserId.startsWith("seed-")) {
-      throw new Error("Demo účet nemůže měnit skutečné služby");
-    }
     const released = await tx
       .update(shifts)
       .set({ status: "free" })
@@ -207,19 +197,17 @@ export async function closeShift(shiftId: string, status: "done" | "missed") {
 
 /**
  * Úprava odměny lékaře u služby (cena pro nemocnici zůstává). Veřejný demo účet smí měnit
- * jen služby fiktivních nemocnic ze seedu (user_id 'seed-…'), ne skutečná data.
+ * jen služby ukázkových nemocnic (lib/demo-guard.ts), ne skutečná data.
  */
 export async function setDoctorRate(shiftId: string, form: FormData) {
   const user = await requireAdmin();
   const doctorRate = Number(form.get("doctorRate"));
   if (!Number.isFinite(doctorRate) || doctorRate < 0) throw new Error("Neplatná odměna");
-  const demoOnly = user.email === DEMO_EMAIL
-    ? sql`${shifts.hospitalId} IN (SELECT ${hospitals.id} FROM ${hospitals} WHERE ${hospitals.userId} LIKE 'seed-%')`
-    : undefined;
+  await assertDemoShift(user, shiftId);
   await db()
     .update(shifts)
     .set({ doctorRate: Math.round(doctorRate) })
-    .where(and(eq(shifts.id, shiftId), demoOnly));
+    .where(eq(shifts.id, shiftId));
   revalidatePath("/admin");
 }
 

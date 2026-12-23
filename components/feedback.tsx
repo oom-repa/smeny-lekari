@@ -19,8 +19,10 @@ if (typeof window !== "undefined") {
   };
 }
 
+const SEND_ERROR = "Odeslání se nepovedlo, zkuste to znovu.";
+
 /** Odeslání na server; kontext (stránka, prohlížeč, okno, chyba) se přidá sám. Účet a role doplní server. */
-async function send(data: { kind: string; message: string; context?: string; rating?: 1 | -1 | null; author?: string }) {
+async function send(data: { kind: string; message: string; context?: string; rating?: 1 | -1 | null; author?: string }): Promise<string | null> {
   const res = await fetch("/api/feedback", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -32,7 +34,7 @@ async function send(data: { kind: string; message: string; context?: string; rat
       lastError,
     }),
   });
-  return res.ok;
+  return res.ok ? null : ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? SEND_ERROR;
 }
 
 // --- Textové pole s diktováním (Web Speech API, kde ho prohlížeč má) ---
@@ -126,14 +128,16 @@ export function FeedbackButton() {
   const [message, setMessage] = useState("");
   const [author, setAuthor] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [error, setError] = useState("");
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!message.trim()) return;
     setState("sending");
-    const ok = await send({ kind, message, author });
-    setState(ok ? "sent" : "error");
-    if (ok) setMessage("");
+    const failed = await send({ kind, message, author });
+    setError(failed ?? "");
+    setState(failed ? "error" : "sent");
+    if (!failed) setMessage("");
   }
 
   return (
@@ -174,7 +178,7 @@ export function FeedbackButton() {
                 placeholder="Kdo jste? (nepovinné)"
                 className="input text-sm"
               />
-              {state === "error" && <p className="text-sm text-rose-700">Odeslání se nepovedlo, zkuste to znovu.</p>}
+              {state === "error" && <p className="text-sm text-rose-700">{error}</p>}
               <button disabled={state === "sending" || !message.trim()} className="btn-primary">
                 Odeslat
               </button>
@@ -217,7 +221,7 @@ export function FeedbackQuestion({ context }: { context: keyof typeof QUESTIONS 
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (await send({ kind: "question", context, rating, message })) setSent(true);
+    if (!(await send({ kind: "question", context, rating, message }))) setSent(true);
   }
 
   return (
@@ -259,7 +263,7 @@ export function DemandForm({ filter }: { filter: string }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!message.trim()) return;
-    if (await send({ kind: "demand", context: "empty_search", message })) setSent(true);
+    if (!(await send({ kind: "demand", context: "empty_search", message }))) setSent(true);
   }
 
   if (sent) {
